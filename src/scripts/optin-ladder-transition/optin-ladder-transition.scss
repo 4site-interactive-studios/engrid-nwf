@@ -1,0 +1,60 @@
+// TEMPORARY (theme-only): Opt-In Ladder transition loader.
+// ENgrid migration: move into packages/styles (e.g. _engrid-optin-ladder.scss).
+//
+// The overlay is inserted right after `.opt-in-ladder-iframe`, in the normal flow.
+// JS sets its height and negative margins so it covers the iFrame exactly
+// without moving the content below it.
+//
+// Theme hooks:
+//   --engrid-optin-ladder-loader-background  (default: #fff, opaque so page 2 never shows through)
+//   --engrid-optin-ladder-loader-color       (default: currentColor)
+//   --engrid-optin-ladder-loader-size        (default: 2.5rem)
+
+.engrid-optin-ladder-loader {
+  display: none;
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  background: var(--engrid-optin-ladder-loader-background, #fff);
+  color: var(--engrid-optin-ladder-loader-color, currentColor);
+
+  &--active {
+    display: flex;
+  }
+}
+
+.engrid-optin-ladder-loader__spinner {
+  width: var(--engrid-optin-ladder-loader-size, 2.5rem);
+  height: var(--engrid-optin-ladder-loader-size, 2.5rem);
+  border: 0.25em solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  opacity: 0.8;
+  animation: engrid-optin-ladder-spin 0.8s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 2.4s;
+  }
+}
+
+// Always rendered (outside the overlay) so screen readers announce changes.
+.engrid-optin-ladder-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes engrid-optin-ladder-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
