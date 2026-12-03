@@ -14,7 +14,7 @@ the theme can't change ENgrid. Those parts are deleted, not migrated.
 | Child, page 1 | On a valid submit (`EnForm.onSubmit`), posts `engrid-optin-ladder:loading`. After `OptInLadder` trims the steps and the layout settles, posts `engrid-optin-ladder:ready` with the final height (0 if the page is hidden). |
 | Child, page 2 | Posts `ready` only when it shows the final message. Posts nothing when it redirects back to page 1. |
 | Parent | On `loading`: locks the iFrame height, shows an accessible loader over it, ignores ENgrid's `frameHeight` and `scroll` messages, and keeps the box in view. On `ready`: applies the final height, removes the loader, keeps the box in view. Releases everything after `timeout`. |
-| Parent, page load | `autoScrollDelay` ms after the first `ready`, scrolls to the box unless the donor scrolled, tapped, clicked, pressed a key or interacted with the ladder. |
+| Parent, page load | `autoScrollDelay` ms (15s) after the first `ready`, scrolls to the box. With `autoScrollRestartOnScroll` (default `true`), each scroll restarts the timer, and a click, a tap, a non-scroll key, interacting with the ladder, or scrolling to or past the ladder cancels it. With `false`, any interaction cancels it. In both modes, if the donor is already at or below the ladder on the first `ready` or when the timer fires, the auto-scroll is cancelled: the page never scrolls the donor back up. |
 | Parent | Disables scroll anchoring on `<html>` (`overflow-anchor: none`). This was `OptInLadderScrollFix`. |
 
 ## What to move into ENgrid, and where
@@ -36,10 +36,11 @@ the theme can't change ENgrid. Those parts are deleted, not migrated.
     // new
     timeout?: number;          // 10000
     autoScroll?: boolean;      // true
-    autoScrollDelay?: number;  // 3000
+    autoScrollDelay?: number;  // 15000
+    autoScrollRestartOnScroll?: boolean | string; // true (or a media query)
     settleDelay?: number;      // 150
     settleMaxWait?: number;    // 2000
-    scrollOffset?: number;     // 32
+    scrollOffset?: number;     // 18
     loaderText?: string;       // "Loading…"
   };
   ```
@@ -55,8 +56,8 @@ existing methods.
 | `preventScrollAnchoring()` | `runAsParent()`, after the iFrame is appended. If `fix/prevent-scroll-anchoring` already shipped, keep only one copy. |
 | `createLoader()`, `startLoading()`, `finishLoading()`, `onLoadingTimeout()`, `applyHeight()`, `release()`, `showLoader()`, `hideLoader()` | New private methods of `OptInLadder` (parent side). |
 | `onParentMessage()`, `isLadderMessage()` | A `message` listener added in `runAsParent()`. |
-| `ensureLadderInView()` | New private method (parent side). |
-| `armAutoScroll()`, `onInitialReady()`, `cancelAutoScroll()`, `disarmAutoScroll()` | New private methods (parent side). |
+| `ensureLadderInView()`, `isLadderInView()` | New private methods (parent side). |
+| `armAutoScroll()`, `isScrollKey()`, `onIdleModeScroll()`, `hasReachedLadder()`, `onInitialReady()`, `scheduleAutoScroll()`, `cancelAutoScroll()`, `disarmAutoScroll()` | New private methods (parent side). |
 | `runAsChildRegular()` | Merge into `OptInLadder.runAsChildRegular()`: subscribe `onChildSubmit()` to `this._form.onSubmit`, and call `sendReadyForRegularPage()` at the end, after the steps are trimmed (no `setTimeout`). Also send `ready` with height 0 in the early returns that call `hidePage()`. |
 | `runAsChildThankYou()` | Merge into `OptInLadder.runAsChildThankYou()`: send `ready` from the branches that show the page (persist stop, stop, final `else`) and from the `totalSteps === 0` branch when it hides the page (height 0). Send nothing from the redirect branches. |
 | `onChildSubmit()`, `whenLayoutSettles()`, `sendToParent()` | New private methods (child side). |
