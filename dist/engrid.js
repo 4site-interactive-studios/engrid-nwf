@@ -1,4 +1,4 @@
-!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"a4ba97af166e49c9e93d5bc396d0fc71f2135e2d"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="6e0ee27e-0690-4aa0-ab7e-01b3b89e4a76",e._sentryDebugIdIdentifier="sentry-dbid-6e0ee27e-0690-4aa0-ab7e-01b3b89e4a76");}catch(e){}}();
+!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"f8afd6b12e64db1ed5e28d8c934781bc4bdd7856"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="c28cefdc-3dbd-49cf-a513-c8e37401aff9",e._sentryDebugIdIdentifier="sentry-dbid-c28cefdc-3dbd-49cf-a513-c8e37401aff9");}catch(e){}}();
 /*!
  * 
  *                ((((
@@ -18,7 +18,7 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Thursday, December 3, 2026 @ 09:40:45 ET
+ *  Date: Thursday, December 3, 2026 @ 09:43:53 ET
  *  By: pedroluan
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
@@ -27862,9 +27862,10 @@ class OptInLadderTransition {
 
   isScrollKey(event) {
     const scrollKeys = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " ", "Spacebar"];
-    const target = event.target;
-    const typing = !!target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
-    return !typing && scrollKeys.includes(event.key);
+    const target = event.target; // indexOf instead of includes: tsconfig targets ES2015, which has no Array.prototype.includes.
+
+    const typing = !!target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].indexOf(target.tagName) !== -1);
+    return !typing && scrollKeys.indexOf(event.key) !== -1;
   }
   /** Idle mode: each scroll restarts the timer, until the donor reaches the ladder. */
 
