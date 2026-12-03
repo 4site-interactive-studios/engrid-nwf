@@ -1,4 +1,4 @@
-!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"422453ff0491f18dd0773edb164865cf8ae81bec"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="6f381eb3-5aa1-4fa7-adda-9ae2e860bd70",e._sentryDebugIdIdentifier="sentry-dbid-6f381eb3-5aa1-4fa7-adda-9ae2e860bd70");}catch(e){}}();
+!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"a4ba97af166e49c9e93d5bc396d0fc71f2135e2d"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="6e0ee27e-0690-4aa0-ab7e-01b3b89e4a76",e._sentryDebugIdIdentifier="sentry-dbid-6e0ee27e-0690-4aa0-ab7e-01b3b89e4a76");}catch(e){}}();
 /*!
  * 
  *                ((((
@@ -18,7 +18,7 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Thursday, December 3, 2026 @ 08:42:26 ET
+ *  Date: Thursday, December 3, 2026 @ 09:40:45 ET
  *  By: pedroluan
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
@@ -27578,10 +27578,11 @@ const OptInLadderMessage = {
 const OptInLadderTransitionDefaults = {
   timeout: 10000,
   autoScroll: true,
-  autoScrollDelay: 3000,
+  autoScrollDelay: 15000,
+  autoScrollRestartOnScroll: true,
   settleDelay: 150,
   settleMaxWait: 2000,
-  scrollOffset: 32,
+  scrollOffset: 18,
   loaderText: "Loading…"
 };
 ;// CONCATENATED MODULE: ./src/scripts/optin-ladder-transition/engrid-message-guard.ts
@@ -27631,7 +27632,9 @@ function _objectSpread(target) { for (var i = 1; i < arguments.length; i++) { va
  *   on `ready`, applies the final height and removes the loader;
  *   on both, scrolls the top of the box into view when it isn't visible;
  *   on page load, scrolls to the box `autoScrollDelay` ms after the first
- *   `ready`, unless the donor scrolled, tapped, clicked or pressed a key;
+ *   `ready`, unless the donor scrolled, tapped, clicked or pressed a key
+ *   (by default a scroll restarts the timer instead of cancelling it, and
+ *   reaching or passing the box cancels it);
  *   releases everything after `timeout` ms if `ready` never arrives.
  * Child (the Opt-In Ladder page inside the iFrame):
  *   page 1 sends `loading` on a valid submit, and `ready` once the step is settled;
@@ -27650,6 +27653,8 @@ class OptInLadderTransition {
 
   /** Last height ENgrid tried to apply while loading; restored on timeout. */
   // Auto-scroll on initial load
+
+  /** True when a scroll restarts the timer instead of cancelling it (see armAutoScroll). */
 
   /**
    * TEMPORARY (theme-only): call before `new App()`. See engrid-message-guard.ts.
@@ -27689,6 +27694,8 @@ class OptInLadderTransition {
     _defineProperty(this, "autoScrollCleanup", null);
 
     _defineProperty(this, "firstReadyHandled", false);
+
+    _defineProperty(this, "autoScrollIdleMode", false);
 
     this.options = _objectSpread(_objectSpread({}, OptInLadderTransitionDefaults), options);
 
@@ -27770,8 +27777,17 @@ class OptInLadderTransition {
 
   /**
    * Starts watching for donor interaction as soon as the parent is set up.
-   * Any scroll, tap, click or key press (on the page or inside the iFrame)
-   * before the auto-scroll fires cancels it for good.
+   * Two modes, picked once on page load from `autoScrollRestartOnScroll`:
+   * - "idle" (default, all screens): donors scroll to read the gift details,
+   *   so a scroll restarts the timer and the auto-scroll fires after
+   *   `autoScrollDelay` ms without scrolling. A click or tap, a key press
+   *   (other than scroll keys) or interacting with the ladder cancels it, and
+   *   so does scrolling down to the ladder or past it.
+   * - "cancel" (option `false`, or a media query that doesn't match): any
+   *   scroll, tap, click or key press before the auto-scroll cancels it.
+   * In both modes, the auto-scroll is also cancelled if the donor is already
+   * at or below the ladder on the first ready or when the timer fires (e.g. the
+   * browser restored the scroll position on reload): the page never scrolls up.
    */
 
 
@@ -27782,54 +27798,103 @@ class OptInLadderTransition {
     }
 
     this.autoScrollArmed = true;
-    const startScrollY = window.scrollY;
+    const query = this.options.autoScrollRestartOnScroll;
+    const idleMode = query === true || typeof query === "string" && !!window.matchMedia?.(query).matches;
+    this.autoScrollIdleMode = idleMode;
+    const listeners = [];
 
-    const onScroll = () => {
-      // Ignore tiny layout-driven shifts; a real scroll moves the page more.
-      if (Math.abs(window.scrollY - startScrollY) > 50) {
-        this.cancelAutoScroll("donor scrolled");
-      }
+    const listen = function (type, handler) {
+      let options = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {
+        passive: true,
+        capture: true
+      };
+      window.addEventListener(type, handler, options);
+      listeners.push([type, handler, options]);
     };
 
-    const onWheel = () => this.cancelAutoScroll("donor scrolled (wheel)");
+    if (idleMode) {
+      // A tap fires `click`; a scroll gesture doesn't, so taps and scrolls
+      // can be told apart (touchstart/pointerdown fire for both).
+      const onScroll = () => this.onIdleModeScroll();
 
-    const onTouch = () => this.cancelAutoScroll("donor touched the page");
+      listen("scroll", onScroll);
+      listen("click", () => this.cancelAutoScroll("donor clicked or tapped")); // Keyboard scrolling restarts the timer through the scroll event;
+      // any other key means the donor is doing something else.
 
-    const onPointer = () => this.cancelAutoScroll("donor clicked");
-
-    const onKey = () => this.cancelAutoScroll("donor pressed a key"); // Clicks inside the iFrame don't reach the parent, but they move focus
+      listen("keydown", event => {
+        if (!this.isScrollKey(event)) {
+          this.cancelAutoScroll("donor pressed a key");
+        }
+      }, true);
+    } else {
+      const startScrollY = window.scrollY;
+      listen("scroll", () => {
+        // Ignore tiny layout-driven shifts; a real scroll moves the page more.
+        if (Math.abs(window.scrollY - startScrollY) > 50) {
+          this.cancelAutoScroll("donor scrolled");
+        }
+      });
+      listen("wheel", () => this.cancelAutoScroll("donor scrolled (wheel)"));
+      listen("touchstart", () => this.cancelAutoScroll("donor touched the page"));
+      listen("pointerdown", () => this.cancelAutoScroll("donor clicked"));
+      listen("keydown", () => this.cancelAutoScroll("donor pressed a key"), true);
+    } // Clicks inside the iFrame don't reach the parent, but they move focus
     // into it, which blurs the parent window.
 
 
-    const onBlur = () => {
+    listen("blur", () => {
       window.setTimeout(() => {
         if (document.activeElement === this.iframe) {
           this.cancelAutoScroll("donor interacted with the ladder");
         }
       }, 0);
-    };
-
-    const passive = {
-      passive: true,
-      capture: true
-    };
-    window.addEventListener("scroll", onScroll, passive);
-    window.addEventListener("wheel", onWheel, passive);
-    window.addEventListener("touchstart", onTouch, passive);
-    window.addEventListener("pointerdown", onPointer, passive);
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("blur", onBlur);
+    }, false);
 
     this.autoScrollCleanup = () => {
-      window.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("wheel", onWheel, true);
-      window.removeEventListener("touchstart", onTouch, true);
-      window.removeEventListener("pointerdown", onPointer, true);
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("blur", onBlur);
+      listeners.forEach(_ref => {
+        let [type, handler, options] = _ref;
+        return window.removeEventListener(type, handler, options);
+      });
     };
 
-    this.logger.log("Auto-scroll armed, waiting for the first ready");
+    this.logger.log(`Auto-scroll armed (${idleMode ? "idle mode: scrolling restarts the timer" : "cancel mode: any interaction cancels"}), waiting for the first ready`);
+  }
+
+  isScrollKey(event) {
+    const scrollKeys = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " ", "Spacebar"];
+    const target = event.target;
+    const typing = !!target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+    return !typing && scrollKeys.includes(event.key);
+  }
+  /** Idle mode: each scroll restarts the timer, until the donor reaches the ladder. */
+
+
+  onIdleModeScroll() {
+    // Before the first ready the ladder has no height yet, so neither check means anything.
+    if (!this.firstReadyHandled) return;
+
+    if (this.hasReachedLadder()) {
+      this.cancelAutoScroll("donor scrolled to or past the ladder");
+      return;
+    }
+
+    this.scheduleAutoScroll();
+  }
+  /**
+   * True once the top part of the ladder is on screen or above it, i.e. the
+   * donor is at the ladder or below it. Checked on every scroll and again
+   * before the auto-scroll fires, so a fast fling past the ladder (which may
+   * never produce a scroll event with the ladder on screen) still counts.
+   */
+
+
+  hasReachedLadder() {
+    if (!this.iframe) return false;
+    const rect = this.iframe.getBoundingClientRect(); // `any`: this project's TypeScript lib predates visualViewport typings.
+
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    const mustBeVisible = Math.min(rect.height, viewportHeight / 2);
+    return rect.top + mustBeVisible <= viewportHeight;
   }
   /** First `ready` that isn't the end of a loading cycle: the initial step. */
 
@@ -27844,9 +27909,27 @@ class OptInLadderTransition {
       return;
     }
 
+    if (this.hasReachedLadder()) {
+      this.cancelAutoScroll("donor is already at or past the ladder");
+      return;
+    }
+
     this.logger.log(`Initial ready, auto-scroll in ${this.options.autoScrollDelay}ms unless the donor interacts`);
+    this.scheduleAutoScroll();
+  }
+  /** (Re)starts the auto-scroll timer. */
+
+
+  scheduleAutoScroll() {
+    window.clearTimeout(this.autoScrollTimer);
     this.autoScrollTimer = window.setTimeout(() => {
       if (!this.autoScrollArmed) return;
+
+      if (this.hasReachedLadder()) {
+        this.cancelAutoScroll("donor is at or past the ladder");
+        return;
+      }
+
       this.disarmAutoScroll();
       this.ensureLadderInView("auto-scroll");
     }, this.options.autoScrollDelay);
@@ -27935,19 +28018,14 @@ class OptInLadderTransition {
 
   ensureLadderInView(reason) {
     if (!this.iframe) return;
-    const rect = this.iframe.getBoundingClientRect(); // `any`: this project's TypeScript lib predates visualViewport typings.
 
-    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-    const offset = this.options.scrollOffset;
-    const mustBeVisible = Math.min(rect.height, viewportHeight / 2);
-    const topVisible = rect.top >= offset;
-    const enoughVisible = rect.top + mustBeVisible <= viewportHeight;
-
-    if (topVisible && enoughVisible) {
+    if (this.isLadderInView()) {
       this.logger.log(`Ladder already in view on ${reason}, not scrolling`);
       return;
     }
 
+    const rect = this.iframe.getBoundingClientRect();
+    const offset = this.options.scrollOffset;
     const top = Math.max(0, Math.round(window.scrollY + rect.top - offset));
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     this.logger.log(`Ladder out of view on ${reason} (top at ${Math.round(rect.top)}px), scrolling to ${top}px`);
@@ -27956,6 +28034,19 @@ class OptInLadderTransition {
       left: 0,
       behavior: reduceMotion ? "auto" : "smooth"
     });
+  }
+  /** See ensureLadderInView() for what "in view" means. */
+
+
+  isLadderInView() {
+    if (!this.iframe) return false;
+    const rect = this.iframe.getBoundingClientRect(); // `any`: this project's TypeScript lib predates visualViewport typings.
+
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    const mustBeVisible = Math.min(rect.height, viewportHeight / 2);
+    const topVisible = rect.top >= this.options.scrollOffset;
+    const enoughVisible = rect.top + mustBeVisible <= viewportHeight;
+    return topVisible && enoughVisible;
   }
 
   onLoadingTimeout() {

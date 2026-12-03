@@ -35,8 +35,17 @@ export interface OptInLadderTransitionOptions {
   timeout: number;
   /** Scroll to the ladder on page load if the donor hasn't interacted yet. */
   autoScroll: boolean;
-  /** Delay (ms) after the first READY before the automatic scroll to the ladder. */
+  /**
+   * Idle time (ms) before the automatic scroll to the ladder. Counted from the
+   * first READY, or from the donor's last scroll when autoScrollRestartOnScroll applies.
+   */
   autoScrollDelay: number;
+  /**
+   * When a scroll restarts the auto-scroll timer instead of cancelling it.
+   * `true` = always, a string = only when that media query matches,
+   * `false` = a scroll always cancels the auto-scroll.
+   */
+  autoScrollRestartOnScroll: boolean | string;
   /** Time (ms) without size changes before the child considers its layout settled. */
   settleDelay: number;
   /** Max time (ms) the child waits for the layout to settle before sending READY anyway. */
@@ -50,9 +59,10 @@ export interface OptInLadderTransitionOptions {
 export const OptInLadderTransitionDefaults: OptInLadderTransitionOptions = {
   timeout: 10000,
   autoScroll: true,
-  autoScrollDelay: 3000,
+  autoScrollDelay: 15000,
+  autoScrollRestartOnScroll: true,
   settleDelay: 150,
   settleMaxWait: 2000,
-  scrollOffset: 32,
+  scrollOffset: 18,
   loaderText: "Loading…",
 };
