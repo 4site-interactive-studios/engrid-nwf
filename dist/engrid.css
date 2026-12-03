@@ -19,8 +19,8 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Thursday, November 26, 2026 @ 09:33:58 ET
- *  By: michael
+ *  Date: Thursday, December 3, 2026 @ 08:42:26 ET
+ *  By: pedroluan
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
  *
@@ -29,6 +29,53 @@
  *  https://www.4sitestudios.com/en
  *
  */
+.engrid-optin-ladder-loader{
+  align-items:center;
+  background:var(--engrid-optin-ladder-loader-background, #fff);
+  box-sizing:border-box;
+  color:var(--engrid-optin-ladder-loader-color, currentColor);
+  display:none;
+  justify-content:center;
+  position:relative;
+  width:100%;
+  z-index:1;
+}
+.engrid-optin-ladder-loader--active{
+  display:flex;
+}
+
+.engrid-optin-ladder-loader__spinner{
+  animation:engrid-optin-ladder-spin .8s linear infinite;
+  border:.25em solid;
+  border-radius:50%;
+  border-right:.25em solid #0000;
+  height:var(--engrid-optin-ladder-loader-size, 2.5rem);
+  opacity:.8;
+  width:var(--engrid-optin-ladder-loader-size, 2.5rem);
+}
+@media (prefers-reduced-motion:reduce){
+  .engrid-optin-ladder-loader__spinner{
+    animation-duration:2.4s;
+  }
+}
+
+.engrid-optin-ladder-status{
+  clip:rect(0, 0, 0, 0);
+  border:0;
+  height:1px;
+  margin:-1px;
+  overflow:hidden;
+  padding:0;
+  position:absolute;
+  white-space:nowrap;
+  width:1px;
+}
+
+@keyframes engrid-optin-ladder-spin{
+  to{
+    transform:rotate(1turn);
+  }
+}
 *,:after,:before{
   box-sizing:border-box;
 }
