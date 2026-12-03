@@ -1,6 +1,6 @@
 import { OptInLadderPermissionGroups } from "./scripts/optin-ladder-pg";
 import { ShowHiddenFields } from "./scripts/show-hidden-fields";
-import { OptInLadderScrollFix } from './scripts/optin-ladder-scroll-fix';
+import { OptInLadderTransition } from "./scripts/optin-ladder-transition";
 import {
   Options,
   App,
@@ -61,7 +61,8 @@ const options: Options = {
   },
   OptInLadder: {
     iframeUrl:
-      "https://support.nwf.org/page/88894/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
+      // TEST ONLY: points to the test copy for branch-assets validation. Revert to 88894 before merging.
+      "https://support.nwf.org/page/105978/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
     excludePageIDs: [
       "87303",
       "44240",
@@ -98,8 +99,9 @@ const options: Options = {
     new ShowHiddenFields();
     // Must run BEFORE OptInLadder, which removes the other steps' formblocks
     new OptInLadderPermissionGroups();
+    // TEMPORARY (theme-only): must run BEFORE OptInLadder, see src/scripts/optin-ladder-transition/MIGRATION.md
+    new OptInLadderTransition();
     new OptInLadder();
-    new OptInLadderScrollFix(); // TEMPORARY: remove after the ENgrid update in January
     new Shop();
     new CwhApp();
   },
@@ -193,6 +195,8 @@ if (document.body.dataset.engridTheme === "nwf2") {
   };
 }
 
+// TEMPORARY (theme-only): must run before new App(), see src/scripts/optin-ladder-transition/MIGRATION.md
+OptInLadderTransition.installEngridMessageGuard();
 new App(options);
 
 (<any>window).FormSwitch = FormSwitch;
