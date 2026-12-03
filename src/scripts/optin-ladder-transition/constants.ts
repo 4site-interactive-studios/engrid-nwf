@@ -1,5 +1,5 @@
 /**
- * Message protocol and options for the Opt-In Ladder transition.
+ * Message protocol, options and shared logger for the Opt-In Ladder transition.
  *
  * Messages are posted from the Opt-In Ladder iFrame (child) to the
  * Thank You Page (parent). Every type uses the `engrid-optin-ladder:` prefix
@@ -9,6 +9,16 @@
  * ENgrid migration: move this file into packages/scripts/src as part of
  * OptInLadder (or interfaces/), and merge the options into OptInLadderOptions.
  */
+
+import { EngridLogger } from "@4site/engrid-scripts";
+
+/** One logger for parent and child, so every log keeps the same label and color. */
+export const logger = new EngridLogger(
+  "OptInLadderTransition",
+  "white",
+  "darkgreen",
+  "⏳"
+);
 
 export const OPTIN_LADDER_MESSAGE_PREFIX = "engrid-optin-ladder:";
 
@@ -37,15 +47,9 @@ export interface OptInLadderTransitionOptions {
   autoScroll: boolean;
   /**
    * Idle time (ms) before the automatic scroll to the ladder. Counted from the
-   * first READY, or from the donor's last scroll when autoScrollRestartOnScroll applies.
+   * first READY, and restarted by each scroll of the donor.
    */
   autoScrollDelay: number;
-  /**
-   * When a scroll restarts the auto-scroll timer instead of cancelling it.
-   * `true` = always, a string = only when that media query matches,
-   * `false` = a scroll always cancels the auto-scroll.
-   */
-  autoScrollRestartOnScroll: boolean | string;
   /** Time (ms) without size changes before the child considers its layout settled. */
   settleDelay: number;
   /** Max time (ms) the child waits for the layout to settle before sending READY anyway. */
@@ -60,7 +64,6 @@ export const OptInLadderTransitionDefaults: OptInLadderTransitionOptions = {
   timeout: 10000,
   autoScroll: true,
   autoScrollDelay: 15000,
-  autoScrollRestartOnScroll: true,
   settleDelay: 150,
   settleMaxWait: 2000,
   scrollOffset: 18,
