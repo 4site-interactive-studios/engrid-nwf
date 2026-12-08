@@ -1,4 +1,4 @@
-!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"c8aab199bb7772dd3279775b07deb5f6bbc62e7a"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="063a9d03-85af-4ac1-a118-93e349335651",e._sentryDebugIdIdentifier="sentry-dbid-063a9d03-85af-4ac1-a118-93e349335651");}catch(e){}}();
+!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"dfe296c475cc4c7c7322cfba7651c85422122775"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="5e6edaf6-d349-4c90-bd58-04d460dbcdc5",e._sentryDebugIdIdentifier="sentry-dbid-5e6edaf6-d349-4c90-bd58-04d460dbcdc5");}catch(e){}}();
 /*!
  * 
  *                ((((
@@ -18,8 +18,8 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Thursday, November 26, 2026 @ 09:33:58 ET
- *  By: michael
+ *  Date: Tuesday, December 8, 2026 @ 07:40:49 ET
+ *  By: pedroluan
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
  *
@@ -10250,23 +10250,20 @@ var __webpack_exports__ = {};
 (() => {
 "use strict";
 
-;// CONCATENATED MODULE: ./src/scripts/optin-ladder-scroll-fix.ts
-/**
- * TEMPORARY: remove after the ENgrid update in January.
- *
- * Mirrors the fix in ENgrid's OptInLadder (fix/prevent-scroll-anchoring):
- * the Opt-In Ladder iFrame collapses to 0px and regrows between steps, and the
- * browser's scroll anchoring then shifts the parent page down to the content
- * below the iFrame. Disabling scroll anchoring keeps the page in place.
- *
- * Must run after `new OptInLadder()`, which injects the iFrame synchronously.
- */
-class OptInLadderScrollFix {
-  constructor() {
-    if (!document.querySelector(".opt-in-ladder-iframe")) return;
-    document.documentElement.style.overflowAnchor = "none";
+;// CONCATENATED MODULE: ./node_modules/@babel/runtime/helpers/esm/defineProperty.js
+function _defineProperty(obj, key, value) {
+  if (key in obj) {
+    Object.defineProperty(obj, key, {
+      value: value,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    });
+  } else {
+    obj[key] = value;
   }
 
+  return obj;
 }
 ;// CONCATENATED MODULE: ./node_modules/@4site/engrid-scripts/dist/deprecated.js
 // A way to gracefully handle deprecation.
@@ -27558,6 +27555,810 @@ const AppVersion = "0.28.7";
 // Version
 
 
+;// CONCATENATED MODULE: ./src/scripts/optin-ladder-transition/constants.ts
+/**
+ * Message protocol, options and shared logger for the Opt-In Ladder transition.
+ *
+ * Messages are posted from the Opt-In Ladder iFrame (child) to the
+ * Thank You Page (parent). Every type uses the `engrid-optin-ladder:` prefix
+ * so the parent can tell them apart from ENgrid's generic iFrame messages
+ * (`frameHeight`, `scroll`, `scrollTo`, `status`).
+ *
+ * ENgrid migration: move this file into packages/scripts/src as part of
+ * OptInLadder (or interfaces/), and merge the options into OptInLadderOptions.
+ */
+
+/** One logger for parent and child, so every log keeps the same label and color. */
+
+const logger = new logger_EngridLogger("OptInLadderTransition", "white", "darkgreen", "⏳");
+const OPTIN_LADDER_MESSAGE_PREFIX = "engrid-optin-ladder:";
+const OptInLadderMessage = {
+  /** Child → parent: a valid opt-in submit started. The next page is loading. */
+  LOADING: `${OPTIN_LADDER_MESSAGE_PREFIX}loading`,
+
+  /** Child → parent: the step (or final message) is rendered and settled. Carries `height`. */
+  READY: `${OPTIN_LADDER_MESSAGE_PREFIX}ready`
+};
+const OptInLadderTransitionDefaults = {
+  timeout: 10000,
+  autoScroll: true,
+  autoScrollDelay: 15000,
+  settleDelay: 150,
+  settleMaxWait: 2000,
+  scrollOffset: 18,
+  loaderText: "Loading…"
+};
+;// CONCATENATED MODULE: ./src/scripts/optin-ladder-transition/engrid-message-guard.ts
+/**
+ * TEMPORARY (theme-only): lets OptInLadderTransition stop ENgrid's iFrame
+ * messages (`frameHeight`, `scroll`) before ENgrid's iFrame listener sees them.
+ *
+ * Why it must be installed before `new App()`: ENgrid's iFrame registers its
+ * window `message` listener during App startup. Being a capture listener is
+ * not enough to run first (verified in Chrome: ENgrid's bubble listener still
+ * ran before a capture listener added later), so this listener has to be
+ * registered earlier than ENgrid's.
+ *
+ * ENgrid version: delete this file. iFrame's parent listener skips
+ * `frameHeight` and `scroll` for the ladder iFrame while OptInLadder is loading.
+ */
+
+/** Returns true when the message must not reach ENgrid's listener. */
+let installed = false;
+let filter = null;
+function installEngridMessageGuard() {
+  if (installed) return;
+  installed = true;
+  window.addEventListener("message", event => {
+    if (filter && filter(event)) event.stopImmediatePropagation();
+  }, true);
+}
+function isEngridMessageGuardInstalled() {
+  return installed;
+}
+function setEngridMessageFilter(newFilter) {
+  filter = newFilter;
+}
+;// CONCATENATED MODULE: ./src/scripts/optin-ladder-transition/child.ts
+
+
+function ownKeys(object, enumerableOnly) { var keys = Object.keys(object); if (Object.getOwnPropertySymbols) { var symbols = Object.getOwnPropertySymbols(object); enumerableOnly && (symbols = symbols.filter(function (sym) { return Object.getOwnPropertyDescriptor(object, sym).enumerable; })), keys.push.apply(keys, symbols); } return keys; }
+
+function _objectSpread(target) { for (var i = 1; i < arguments.length; i++) { var source = null != arguments[i] ? arguments[i] : {}; i % 2 ? ownKeys(Object(source), !0).forEach(function (key) { _defineProperty(target, key, source[key]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(target, Object.getOwnPropertyDescriptors(source)) : ownKeys(Object(source)).forEach(function (key) { Object.defineProperty(target, key, Object.getOwnPropertyDescriptor(source, key)); }); } return target; }
+
+/**
+ * Child side: the Opt-In Ladder page inside the iFrame.
+ *
+ * Page 1 sends `loading` on a valid submit, and `ready` once the step is settled.
+ * Page 2 sends `ready` only when it shows the final message (no redirect).
+ *
+ * Runs synchronously from the OptInLadderTransition constructor, before
+ * `new OptInLadder()` (see captureLadderState()).
+ */
+
+
+/** The sessionStorage values OptInLadder.runAsChildThankYou() decides on. */
+
+class OptInLadderChild {
+  constructor(options) {
+    this.options = options;
+
+    _defineProperty(this, "_form", en_form_EnForm.getInstance());
+
+    if (engrid_ENGrid.getBodyData("embedded") !== "thank-you-page-donation") {
+      logger.log("Not Embedded on a Thank You Page");
+      return;
+    }
+
+    if (engrid_ENGrid.getPageNumber() === 1) {
+      this.runAsChildRegular();
+    } else {
+      this.runAsChildThankYou();
+    }
+  } // ---------------------------------------------------------------------------
+  // Page 1: the visible opt-in step
+  // ---------------------------------------------------------------------------
+
+
+  runAsChildRegular() {
+    if (!document.querySelector(".optin-ladder")) {
+      logger.log("No optin-ladder elements found");
+      return;
+    }
+
+    logger.log("Running as Child (page 1)"); // EnForm.onSubmit only fires after client-side validation passes,
+    // so a validation error (e.g. SMS without a phone) never sends `loading`.
+
+    this._form.onSubmit.subscribe(() => this.onChildSubmit()); // OptInLadder runs right after this constructor and trims the steps
+    // synchronously, so check the result on the next task.
+
+
+    window.setTimeout(() => this.sendReadyForRegularPage(), 0);
+  }
+
+  onChildSubmit() {
+    // Another onSubmit subscriber can still cancel the submit (form.submit = false)
+    // or delay it (form.submitPromise). Check once the dispatch has finished.
+    window.setTimeout(() => {
+      if (!this._form.submit) {
+        logger.log("Submit cancelled by another handler, not sending loading");
+        return;
+      }
+
+      const submitPromise = this._form.submitPromise;
+
+      if (submitPromise instanceof Promise) {
+        // Some handlers (e.g. TidyContact's phone/address check) resolve with
+        // `undefined`, not `true`, and EN submits the form anyway. So any
+        // resolution means the submit is going ahead; only a rejection stops it.
+        submitPromise.then(() => this.sendToParent(OptInLadderMessage.LOADING), error => logger.log("Submit promise rejected, not sending loading", error));
+        return;
+      }
+
+      this.sendToParent(OptInLadderMessage.LOADING);
+    }, 0);
+  }
+
+  sendReadyForRegularPage() {
+    if (this.isPageHidden()) {
+      // No remaining steps (or no email): OptInLadder hid the page.
+      logger.log("Page 1 is hidden by OptInLadder, nothing to show");
+      this.sendReady(0);
+      return;
+    }
+
+    if (!document.querySelector(".en__component--formblock.optin-ladder")) {
+      // OptInLadder is redirecting (opt-in-ladder-persist) or the page is misconfigured.
+      logger.log("No step left on page 1, not sending ready");
+      return;
+    }
+
+    this.whenLayoutSettles(height => this.sendReady(height));
+  } // ---------------------------------------------------------------------------
+  // Page 2: redirects back to page 1 or shows the final message
+  // ---------------------------------------------------------------------------
+
+
+  runAsChildThankYou() {
+    logger.log("Running as Child (page 2)");
+    const state = this.captureLadderState();
+
+    if (this.willChildThankYouRedirect(state)) {
+      logger.log("Page 2 will redirect, not sending ready", state);
+      return;
+    }
+
+    logger.log("Page 2 is final, sending ready once settled", state); // Let OptInLadder (constructed right after) hide or show the page first.
+
+    window.setTimeout(() => {
+      if (this.isPageHidden()) {
+        this.sendReady(0);
+        return;
+      }
+
+      this.whenLayoutSettles(height => this.sendReady(height));
+    }, 0);
+  }
+  /**
+   * TEMPORARY (theme-only): OptInLadder.runAsChildThankYou() clears this
+   * sessionStorage in its final branch, so the theme has to read it before
+   * OptInLadder runs (that is why OptInLadderTransition is constructed first).
+   * ENgrid version: send READY directly from the non-redirect branches of
+   * runAsChildThankYou(); no snapshot and no ordering requirement.
+   */
+
+
+  captureLadderState() {
+    const ladder = JSON.parse(sessionStorage.getItem("engrid.optin-ladder") || "{}");
+    return {
+      step: ladder.step || 0,
+      totalSteps: ladder.totalSteps || 0,
+      stop: !!sessionStorage.getItem("engrid.optin-ladder-stop"),
+      persistStop: !!sessionStorage.getItem("engrid.optin-ladder-persist-stop")
+    };
+  }
+  /**
+   * TEMPORARY (theme-only): same decision as OptInLadder.runAsChildThankYou(),
+   * duplicated because ENgrid doesn't expose it.
+   * ENgrid version: not needed, the branches of runAsChildThankYou() are the rule.
+   */
+
+
+  willChildThankYouRedirect(state) {
+    if (state.persistStop) return false; // shows the thank-you page
+
+    if (state.stop) return false; // donor declined: shows the thank-you page
+
+    if (state.totalSteps === 0) {
+      // hidePage(): with opt-in-ladder-persist it redirects to page 2, otherwise it hides.
+      return engrid_ENGrid.getBodyData("opt-in-ladder-persist") === "true";
+    }
+
+    if (state.step <= state.totalSteps) return true; // back to page 1 for the next step
+
+    return false; // ladder finished: shows the thank-you page
+  } // ---------------------------------------------------------------------------
+  // Helpers
+  // ---------------------------------------------------------------------------
+
+  /** OptInLadder.hidePage() adds `.hide` to #engrid. */
+
+
+  isPageHidden() {
+    return !!document.getElementById("engrid")?.classList.contains("hide");
+  }
+  /**
+   * Calls back with the body height once it stops changing for `settleDelay` ms
+   * (after web fonts are ready), or after `settleMaxWait` ms at most.
+   */
+
+
+  whenLayoutSettles(callback) {
+    const start = Date.now();
+    let settleTimer;
+    let observer = null;
+    let done = false;
+
+    const finish = reason => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(settleTimer);
+      window.clearTimeout(maxTimer);
+      observer?.disconnect();
+      const height = document.body.offsetHeight;
+      logger.log(`Layout settled (${reason}) after ${Date.now() - start}ms at ${height}px`);
+      callback(height);
+    };
+
+    const restartSettleTimer = () => {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => finish("quiet"), this.options.settleDelay);
+    };
+
+    const maxTimer = window.setTimeout(() => finish("max wait"), this.options.settleMaxWait);
+    const fontsReady = document.fonts?.ready ?? Promise.resolve();
+    fontsReady.then(() => {
+      if (done) return; // `any`: this project's TypeScript lib predates ResizeObserver typings.
+
+      const RO = window.ResizeObserver;
+
+      if (RO) {
+        // The observer fires once right away, which starts the first timer.
+        const resizeObserver = new RO(restartSettleTimer);
+        resizeObserver.observe(document.body);
+        observer = resizeObserver;
+      } else {
+        restartSettleTimer();
+      }
+    });
+  }
+
+  sendReady(height) {
+    this.sendToParent(OptInLadderMessage.READY, {
+      height
+    });
+  }
+
+  sendToParent(type) {
+    let data = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    const message = _objectSpread({
+      type,
+      pageNumber: engrid_ENGrid.getPageNumber()
+    }, data);
+
+    logger.log(`Child sending "${type}"`, message);
+    window.parent.postMessage(message, "*");
+  }
+
+}
+;// CONCATENATED MODULE: ./src/scripts/optin-ladder-transition/ladder-scroll.ts
+
+
+/**
+ * Everything about scrolling on the parent: scroll anchoring, where the ladder
+ * is relative to the screen, scrolling to it, and the auto-scroll on page load.
+ */
+
+/**
+ * Formerly OptInLadderScrollFix (in production since November 2026).
+ * When the iFrame height changes, the browser's scroll anchoring shifts the
+ * page to keep the content below the iFrame in place. Disabling it keeps the
+ * page still. Same fix as ENgrid's OptInLadder (fix/prevent-scroll-anchoring).
+ */
+
+function preventScrollAnchoring() {
+  document.documentElement.style.overflowAnchor = "none";
+  logger.log("Scroll anchoring disabled on <html>");
+} // ---------------------------------------------------------------------------
+// Ladder position
+// ---------------------------------------------------------------------------
+
+/**
+ * True when the first part of the box (the whole box, or half the viewport if
+ * the box is taller) ends above the bottom of the screen. Uses the visual
+ * viewport so mobile browser toolbars are accounted for.
+ */
+
+function isTopPartOnScreenOrAbove(iframe) {
+  const rect = iframe.getBoundingClientRect(); // `any`: this project's TypeScript lib predates visualViewport typings.
+
+  const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+  const mustBeVisible = Math.min(rect.height, viewportHeight / 2);
+  return rect.top + mustBeVisible <= viewportHeight;
+}
+/**
+ * Smooth-scrolls so the top of the ladder sits `scrollOffset` px below the top
+ * of the screen, only when it isn't in view already. "In view" = the top is
+ * below `scrollOffset` and the first part of the box fits on screen.
+ * `reason` is only used in the logs.
+ */
+
+
+function scrollLadderIntoView(iframe, scrollOffset, reason) {
+  const rect = iframe.getBoundingClientRect();
+
+  if (rect.top >= scrollOffset && isTopPartOnScreenOrAbove(iframe)) {
+    logger.log(`Ladder already in view on ${reason}, not scrolling`);
+    return;
+  }
+
+  const top = Math.max(0, Math.round(window.scrollY + rect.top - scrollOffset));
+  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  logger.log(`Ladder out of view on ${reason} (top at ${Math.round(rect.top)}px), scrolling to ${top}px`);
+  window.scrollTo({
+    top,
+    left: 0,
+    behavior: reduceMotion ? "auto" : "smooth"
+  });
+} // ---------------------------------------------------------------------------
+// Auto-scroll on page load
+// ---------------------------------------------------------------------------
+
+/**
+ * Scrolls to the ladder `autoScrollDelay` ms after the first `ready`.
+ * Donors scroll to read the gift details, so each scroll restarts the timer.
+ * A click or tap, a key press (other than scroll keys), interacting with the
+ * ladder, or scrolling down to the ladder or past it cancels it.
+ * It is also cancelled if the donor is already at or below the ladder on the
+ * first ready or when the timer fires (e.g. the browser restored the scroll
+ * position on reload): the page never scrolls the donor back up.
+ */
+
+class OptInLadderAutoScroll {
+  /** Starts watching for donor interaction right away. `scrollToLadder` runs when the timer fires. */
+  constructor(iframe, options, scrollToLadder) {
+    this.iframe = iframe;
+    this.options = options;
+    this.scrollToLadder = scrollToLadder;
+
+    _defineProperty(this, "armed", false);
+
+    _defineProperty(this, "timer", void 0);
+
+    _defineProperty(this, "removeListeners", null);
+
+    _defineProperty(this, "firstReadyHandled", false);
+
+    if (!options.autoScroll) {
+      logger.log("Auto-scroll disabled by options");
+      return;
+    }
+
+    this.armed = true;
+    this.removeListeners = this.listenForInteraction();
+    logger.log("Auto-scroll armed (scrolling restarts the timer), waiting for the first ready");
+  }
+  /** First `ready` that isn't the end of a loading cycle: the initial step. */
+
+
+  onInitialReady(height) {
+    if (this.firstReadyHandled) return;
+    this.firstReadyHandled = true;
+    if (!this.armed) return;
+
+    if (height <= 0) {
+      this.cancel("nothing to show");
+      return;
+    }
+
+    if (isTopPartOnScreenOrAbove(this.iframe)) {
+      this.cancel("donor is already at or past the ladder");
+      return;
+    }
+
+    logger.log(`Initial ready, auto-scroll in ${this.options.autoScrollDelay}ms unless the donor interacts`);
+    this.schedule();
+  }
+
+  cancel(reason) {
+    if (!this.armed) return;
+    this.disarm();
+    logger.log(`Auto-scroll cancelled: ${reason}`);
+  }
+  /** (Re)starts the timer. */
+
+
+  schedule() {
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => {
+      if (!this.armed) return; // Also catches a fast fling past the ladder that never produced a
+      // scroll event with the ladder on screen.
+
+      if (isTopPartOnScreenOrAbove(this.iframe)) {
+        this.cancel("donor is at or past the ladder");
+        return;
+      }
+
+      this.disarm();
+      this.scrollToLadder();
+    }, this.options.autoScrollDelay);
+  }
+  /** Called before our own scroll too, so it never cancels itself. */
+
+
+  disarm() {
+    this.armed = false;
+    window.clearTimeout(this.timer);
+    this.removeListeners?.();
+    this.removeListeners = null;
+  }
+  /** Each scroll restarts the timer, until the donor reaches the ladder. */
+
+
+  onScroll() {
+    // Before the first ready the ladder has no height yet, so neither check means anything.
+    if (!this.firstReadyHandled) return;
+
+    if (isTopPartOnScreenOrAbove(this.iframe)) {
+      this.cancel("donor scrolled to or past the ladder");
+      return;
+    }
+
+    this.schedule();
+  }
+  /** Adds the window listeners and returns a function that removes them. */
+
+
+  listenForInteraction() {
+    const listeners = [];
+
+    const listen = function (type, handler) {
+      let options = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {
+        passive: true,
+        capture: true
+      };
+      window.addEventListener(type, handler, options);
+      listeners.push([type, handler, options]);
+    };
+
+    listen("scroll", () => this.onScroll()); // A tap fires `click`; a scroll gesture doesn't, so taps and scrolls
+    // can be told apart (touchstart/pointerdown fire for both).
+
+    listen("click", () => this.cancel("donor clicked or tapped")); // Keyboard scrolling restarts the timer through the scroll event;
+    // any other key means the donor is doing something else.
+
+    listen("keydown", event => {
+      if (!isScrollKey(event)) this.cancel("donor pressed a key");
+    }, true); // Clicks inside the iFrame don't reach the parent, but they move focus
+    // into it, which blurs the parent window.
+
+    listen("blur", () => {
+      window.setTimeout(() => {
+        if (document.activeElement === this.iframe) {
+          this.cancel("donor interacted with the ladder");
+        }
+      }, 0);
+    }, false);
+    return () => listeners.forEach(_ref => {
+      let [type, handler, options] = _ref;
+      return window.removeEventListener(type, handler, options);
+    });
+  }
+
+}
+/** Keys that scroll the page, unless the donor is typing in a field. */
+
+function isScrollKey(event) {
+  const scrollKeys = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " ", "Spacebar"];
+  const target = event.target; // indexOf instead of includes: tsconfig targets ES2015, which has no Array.prototype.includes.
+
+  const typing = !!target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].indexOf(target.tagName) !== -1);
+  return !typing && scrollKeys.indexOf(event.key) !== -1;
+}
+;// CONCATENATED MODULE: ./src/scripts/optin-ladder-transition/optin-ladder-transition.ts
+
+
+function optin_ladder_transition_ownKeys(object, enumerableOnly) { var keys = Object.keys(object); if (Object.getOwnPropertySymbols) { var symbols = Object.getOwnPropertySymbols(object); enumerableOnly && (symbols = symbols.filter(function (sym) { return Object.getOwnPropertyDescriptor(object, sym).enumerable; })), keys.push.apply(keys, symbols); } return keys; }
+
+function optin_ladder_transition_objectSpread(target) { for (var i = 1; i < arguments.length; i++) { var source = null != arguments[i] ? arguments[i] : {}; i % 2 ? optin_ladder_transition_ownKeys(Object(source), !0).forEach(function (key) { _defineProperty(target, key, source[key]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(target, Object.getOwnPropertyDescriptors(source)) : optin_ladder_transition_ownKeys(Object(source)).forEach(function (key) { Object.defineProperty(target, key, Object.getOwnPropertyDescriptor(source, key)); }); } return target; }
+
+/**
+ * TEMPORARY (theme-only) component: smooth transition between Opt-In Ladder steps.
+ * Will be migrated into ENgrid's OptInLadder / iFrame in January. See MIGRATION.md.
+ *
+ * This file has the entry point and the parent side (Thank You Page that hosts
+ * `.opt-in-ladder-iframe`):
+ *   on `loading`, locks the iFrame height and shows a loader over it;
+ *   on `ready`, applies the final height and removes the loader;
+ *   on both, scrolls the top of the box into view when it isn't visible;
+ *   releases everything after `timeout` ms if `ready` never arrives.
+ * Scrolling and the auto-scroll on page load live in ladder-scroll.ts.
+ * The child side (the Opt-In Ladder page inside the iFrame) lives in child.ts.
+ *
+ * Must be constructed BEFORE `new OptInLadder()` (see captureLadderState() in child.ts).
+ */
+
+
+
+
+
+
+class OptInLadderTransition {
+  // Parent state
+
+  /** Last height ENgrid tried to apply while loading; restored on timeout. */
+
+  /**
+   * TEMPORARY (theme-only): call before `new App()`. See engrid-message-guard.ts.
+   * ENgrid version: not needed.
+   */
+  static installEngridMessageGuard() {
+    installEngridMessageGuard();
+  }
+
+  constructor() {
+    let options = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+
+    _defineProperty(this, "options", void 0);
+
+    _defineProperty(this, "iframe", null);
+
+    _defineProperty(this, "loader", null);
+
+    _defineProperty(this, "status", null);
+
+    _defineProperty(this, "autoScroll", null);
+
+    _defineProperty(this, "isLoading", false);
+
+    _defineProperty(this, "loadingTimeout", void 0);
+
+    _defineProperty(this, "lastBlockedFrameHeight", null);
+
+    this.options = optin_ladder_transition_objectSpread(optin_ladder_transition_objectSpread({}, OptInLadderTransitionDefaults), options);
+
+    if (!this.inIframe()) {
+      this.runAsParent();
+    } else {
+      // Synchronous on purpose: page 2 must read the ladder state before OptInLadder clears it.
+      new OptInLadderChild(this.options);
+    }
+  }
+
+  inIframe() {
+    try {
+      return window.self !== window.top;
+    } catch (e) {
+      return true;
+    }
+  } // ---------------------------------------------------------------------------
+  // Parent setup
+  // ---------------------------------------------------------------------------
+
+
+  runAsParent() {
+    if (!engrid_ENGrid.isThankYouPage()) {
+      logger.log("Not a Thank You Page");
+      return;
+    } // This component is constructed before OptInLadder, which injects the
+    // iFrame synchronously, so set up on the next task.
+
+
+    window.setTimeout(() => this.setupParent(), 0);
+  }
+
+  setupParent() {
+    const iframe = document.querySelector(".opt-in-ladder-iframe");
+
+    if (!iframe) {
+      logger.log("No Opt-In Ladder iFrame found");
+      return;
+    }
+
+    this.iframe = iframe;
+    logger.log("Running as Parent", this.options);
+    preventScrollAnchoring();
+    this.createLoader(iframe);
+    this.blockEngridIframeMessagesWhileLoading(iframe);
+    this.autoScroll = new OptInLadderAutoScroll(iframe, this.options, () => this.scrollIntoView("auto-scroll"));
+    window.addEventListener("message", event => this.onParentMessage(event));
+  }
+
+  onParentMessage(event) {
+    if (!this.isLadderMessage(event)) return;
+    const message = event.data;
+
+    switch (message.type) {
+      case OptInLadderMessage.LOADING:
+        logger.log(`Parent received "${message.type}"`, message);
+        this.autoScroll?.cancel("ladder submitted");
+        this.startLoading();
+        break;
+
+      case OptInLadderMessage.READY:
+        logger.log(`Parent received "${message.type}" (height ${message.height}px)`, message);
+
+        if (this.isLoading) {
+          this.finishLoading(message.height ?? 0);
+        } else {
+          this.autoScroll?.onInitialReady(message.height ?? 0);
+        }
+
+        break;
+
+      default:
+        logger.log(`Parent received unknown "${message.type}"`, message);
+    }
+  }
+  /** Only accept prefixed messages coming from the ladder iFrame itself. */
+
+
+  isLadderMessage(event) {
+    return !!this.iframe && event.source === this.iframe.contentWindow && typeof event.data?.type === "string" && event.data.type.startsWith(OPTIN_LADDER_MESSAGE_PREFIX);
+  } // ---------------------------------------------------------------------------
+  // Loading cycle
+  // ---------------------------------------------------------------------------
+
+
+  startLoading() {
+    if (!this.iframe || !this.loader || !this.status) return;
+    window.clearTimeout(this.loadingTimeout);
+    this.loadingTimeout = window.setTimeout(() => this.onLoadingTimeout(), this.options.timeout);
+
+    if (this.isLoading) {
+      logger.log("Already loading, timeout restarted");
+      return;
+    }
+
+    this.isLoading = true;
+    this.lastBlockedFrameHeight = null; // Lock the current height so the box keeps its size while the iFrame
+    // navigates (page 2 hides itself and reports 0px).
+
+    const height = this.iframe.getBoundingClientRect().height;
+    this.iframe.style.height = `${height}px`;
+    this.iframe.setAttribute("aria-busy", "true");
+    this.showLoader(height);
+    this.status.textContent = this.options.loaderText;
+    logger.log(`Loading: height locked at ${height}px`);
+    this.scrollIntoView("loading");
+  }
+
+  finishLoading(height) {
+    this.applyHeight(height);
+    this.release();
+    logger.log(`Ready: height set to ${height}px, loader removed`);
+    if (height > 0) this.scrollIntoView("ready");
+  }
+
+  onLoadingTimeout() {
+    logger.warn(`Timeout after ${this.options.timeout}ms without "ready", releasing`); // Go back to ENgrid's normal behavior: apply the last height it sent.
+
+    if (this.lastBlockedFrameHeight !== null) {
+      this.applyHeight(this.lastBlockedFrameHeight);
+    }
+
+    this.release();
+  }
+  /** Same effect as ENgrid's iFrame `frameHeight` handler. */
+
+
+  applyHeight(height) {
+    if (!this.iframe) return;
+    this.iframe.style.height = `${height}px`;
+    this.iframe.classList.toggle("loaded", height > 0);
+  }
+
+  release() {
+    window.clearTimeout(this.loadingTimeout);
+    this.isLoading = false;
+    this.lastBlockedFrameHeight = null;
+    this.iframe?.removeAttribute("aria-busy");
+    this.loader?.classList.remove("engrid-optin-ladder-loader--active");
+    if (this.status) this.status.textContent = "";
+  }
+
+  scrollIntoView(reason) {
+    if (this.iframe) {
+      scrollLadderIntoView(this.iframe, this.options.scrollOffset, reason);
+    }
+  } // ---------------------------------------------------------------------------
+  // Loader
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Overlay (visual) + status (screen readers), both inserted right after the
+   * iFrame. The iFrame itself is never moved: moving it would reload it.
+   */
+
+
+  createLoader(iframe) {
+    const loader = document.createElement("div");
+    loader.className = "engrid-optin-ladder-loader";
+    loader.setAttribute("aria-hidden", "true");
+    loader.innerHTML = `<div class="engrid-optin-ladder-loader__spinner"></div>`; // Live region must exist before its text changes to be announced.
+
+    const status = document.createElement("div");
+    status.className = "engrid-optin-ladder-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    iframe.insertAdjacentElement("afterend", loader);
+    loader.insertAdjacentElement("afterend", status);
+    this.loader = loader;
+    this.status = status;
+  }
+  /** Covers the iFrame exactly, without changing the space it takes in the flow. */
+
+
+  showLoader(height) {
+    if (!this.iframe || !this.loader) return;
+    const loader = this.loader;
+    loader.style.height = `${height}px`;
+    loader.style.marginTop = "0";
+    loader.style.marginBottom = "0";
+    loader.classList.add("engrid-optin-ladder-loader--active"); // Distance from the iFrame top to the loader top: the iFrame height plus
+    // any gap (e.g. an inline iFrame's baseline gap).
+
+    const offset = loader.getBoundingClientRect().top - this.iframe.getBoundingClientRect().top;
+    loader.style.marginTop = `${-offset}px`;
+    loader.style.marginBottom = `${offset - height}px`;
+  } // ---------------------------------------------------------------------------
+  // TEMPORARY (theme-only)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * TEMPORARY (theme-only): ENgrid's iFrame parent listener applies every
+   * `frameHeight` (0px, then ~1900px, then the final height) and `scroll`
+   * message from the ladder iFrame, which is what makes the page jump.
+   * The theme can't change that listener, so it stops those messages while
+   * loading through a guard listener registered before `new App()`
+   * (see engrid-message-guard.ts).
+   * ENgrid version: iFrame's parent listener skips `frameHeight` and `scroll`
+   * for the ladder iFrame while OptInLadder is loading (shared state or a
+   * data attribute on the iFrame), so no interception is needed.
+   */
+
+
+  blockEngridIframeMessagesWhileLoading(iframe) {
+    if (!isEngridMessageGuardInstalled()) {
+      logger.warn("Message guard was not installed before new App(), installing late: ENgrid may still see frameHeight/scroll");
+      installEngridMessageGuard();
+    }
+
+    setEngridMessageFilter(event => {
+      if (!this.isLoading || event.source !== iframe.contentWindow) return false;
+      const data = event.data;
+      if (!data || typeof data !== "object") return false;
+
+      if (data.hasOwnProperty("frameHeight")) {
+        this.lastBlockedFrameHeight = Number(data.frameHeight) || 0;
+        logger.log(`Blocked ENgrid frameHeight ${data.frameHeight}px while loading`);
+        return true;
+      }
+
+      if (data.hasOwnProperty("scroll")) {
+        logger.log(`Blocked ENgrid scroll (${data.scroll}) while loading`);
+        return true;
+      }
+
+      return false;
+    });
+  }
+
+}
+;// CONCATENATED MODULE: ./src/scripts/optin-ladder-transition/index.ts
+
+
 ;// CONCATENATED MODULE: ./src/scripts/main.js
 const main_tippy = (__webpack_require__(3861)/* ["default"] */ .ZP);
 
@@ -28289,21 +29090,6 @@ class FormSwitch {
   }
 
 }
-;// CONCATENATED MODULE: ./node_modules/@babel/runtime/helpers/esm/defineProperty.js
-function _defineProperty(obj, key, value) {
-  if (key in obj) {
-    Object.defineProperty(obj, key, {
-      value: value,
-      enumerable: true,
-      configurable: true,
-      writable: true
-    });
-  } else {
-    obj[key] = value;
-  }
-
-  return obj;
-}
 ;// CONCATENATED MODULE: ./src/scripts/xverify/xverify.ts
 
  // import { EnForm, ENGrid } from "../../../../engrid/packages/scripts"; // Uses ENGrid via Visual Studio Workspace
@@ -28663,9 +29449,9 @@ class Taxjar {
 ;// CONCATENATED MODULE: ./src/scripts/shop/Shop.ts
 
 
-function ownKeys(object, enumerableOnly) { var keys = Object.keys(object); if (Object.getOwnPropertySymbols) { var symbols = Object.getOwnPropertySymbols(object); enumerableOnly && (symbols = symbols.filter(function (sym) { return Object.getOwnPropertyDescriptor(object, sym).enumerable; })), keys.push.apply(keys, symbols); } return keys; }
+function Shop_ownKeys(object, enumerableOnly) { var keys = Object.keys(object); if (Object.getOwnPropertySymbols) { var symbols = Object.getOwnPropertySymbols(object); enumerableOnly && (symbols = symbols.filter(function (sym) { return Object.getOwnPropertyDescriptor(object, sym).enumerable; })), keys.push.apply(keys, symbols); } return keys; }
 
-function _objectSpread(target) { for (var i = 1; i < arguments.length; i++) { var source = null != arguments[i] ? arguments[i] : {}; i % 2 ? ownKeys(Object(source), !0).forEach(function (key) { _defineProperty(target, key, source[key]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(target, Object.getOwnPropertyDescriptors(source)) : ownKeys(Object(source)).forEach(function (key) { Object.defineProperty(target, key, Object.getOwnPropertyDescriptor(source, key)); }); } return target; }
+function Shop_objectSpread(target) { for (var i = 1; i < arguments.length; i++) { var source = null != arguments[i] ? arguments[i] : {}; i % 2 ? Shop_ownKeys(Object(source), !0).forEach(function (key) { _defineProperty(target, key, source[key]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(target, Object.getOwnPropertyDescriptors(source)) : Shop_ownKeys(Object(source)).forEach(function (key) { Object.defineProperty(target, key, Object.getOwnPropertyDescriptor(source, key)); }); } return target; }
 
 
 
@@ -28851,7 +29637,7 @@ class Shop {
 
       const address = this.getShippingAddress();
       const transactionSessionData = {
-        address: _objectSpread({}, address),
+        address: Shop_objectSpread({}, address),
         amountWithoutTax: this.productPrice + this.shippingPrice - this.discountValue,
         shipping: this.shippingPrice,
         tax: this.tax,
@@ -56073,7 +56859,8 @@ const options = {
     phone_status_field: "supporter.NOT_TAGGED_140"
   },
   OptInLadder: {
-    iframeUrl: "https://support.nwf.org/page/88894/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
+    iframeUrl: // TEST ONLY: points to the test copy for branch-assets validation. Revert to 88894 before merging.
+    "https://support.nwf.org/page/105978/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
     excludePageIDs: ["87303", "44240", "44219", "22541", "22540", "22538", "22539", "22463", "22462", "22461", "22460", "22325"]
   },
   onLoad: () => {
@@ -56093,10 +56880,10 @@ const options = {
     }
 
     window.validateXverify = XVerify.validateXverify; // new AnnualLimit();
+    // TEMPORARY (theme-only): must run BEFORE OptInLadder, see src/scripts/optin-ladder-transition/MIGRATION.md
 
+    new OptInLadderTransition();
     new OptInLadder();
-    new OptInLadderScrollFix(); // TEMPORARY: remove after the ENgrid update in January
-
     new Shop();
     new CwhApp();
   },
@@ -56160,8 +56947,10 @@ if (document.body.dataset.engridTheme === "nwf2") {
     fieldClearSelectorTargetLocation: "after",
     fieldNames: ["supporter.firstName", "supporter.lastName", "supporter.address1", "supporter.address2", "supporter.city", "supporter.country", "supporter.region", "supporter.postcode", "supporter.emailAddress"]
   };
-}
+} // TEMPORARY (theme-only): must run before new App(), see src/scripts/optin-ladder-transition/MIGRATION.md
 
+
+OptInLadderTransition.installEngridMessageGuard();
 new App(options);
 window.FormSwitch = FormSwitch;
 })();
