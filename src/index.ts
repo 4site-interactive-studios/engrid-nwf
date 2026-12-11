@@ -88,8 +88,9 @@ const options: Options = {
       );
     }
     customScript(DonationFrequency, App);
-    if (window.hasOwnProperty("XVerifyOptions")) {
-      (<any>window).XVerify = XVerify.getInstance((<any>window).XVerifyOptions);
+    const xvOptions = (<any>window).XVerifyOptions;
+    if (xvOptions) {
+      (<any>window).XVerify = XVerify.getInstance(xvOptions);
     }
     (<any>window).validateXverify = XVerify.validateXverify;
     // new AnnualLimit();

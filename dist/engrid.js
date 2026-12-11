@@ -1,4 +1,4 @@
-!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"dfe296c475cc4c7c7322cfba7651c85422122775"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="5e6edaf6-d349-4c90-bd58-04d460dbcdc5",e._sentryDebugIdIdentifier="sentry-dbid-5e6edaf6-d349-4c90-bd58-04d460dbcdc5");}catch(e){}}();
+!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"624958d6ce75209475e2bf3f5991077a24409fe2"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="3fbefc30-0fb1-46e3-9f50-e779d91ff0b1",e._sentryDebugIdIdentifier="sentry-dbid-3fbefc30-0fb1-46e3-9f50-e779d91ff0b1");}catch(e){}}();
 /*!
  * 
  *                ((((
@@ -18,7 +18,7 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Tuesday, December 8, 2026 @ 07:40:49 ET
+ *  Date: Friday, December 11, 2026 @ 14:10:43 ET
  *  By: pedroluan
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
@@ -29094,6 +29094,19 @@ class FormSwitch {
 
  // import { EnForm, ENGrid } from "../../../../engrid/packages/scripts"; // Uses ENGrid via Visual Studio Workspace
 
+const XVERIFY_DEFAULT_TIMEOUT = 5000; // Statuses Xverify returns for a real check. Anything else is treated as a service error.
+
+const XVERIFY_KNOWN_STATUSES = ["valid", "invalid", "accept_all", "risky", "unknown"]; // Statuses that let the form submit. "unverified" is ours: Xverify was down, slow or returned an error.
+
+const XVERIFY_PASS_STATUSES = ["accept_all", "unknown", "valid", "risky", "unverified"];
+const XVERIFY_STATUS_LABELS = {
+  valid: "Valid",
+  invalid: "Invalid",
+  accept_all: "Catch All (Potential to Bounce)",
+  risky: "High Risk",
+  unknown: "Unknown",
+  unverified: "Unverified"
+};
 class XVerify {
   constructor(options) {
     _defineProperty(this, "form", en_form_EnForm.getInstance());
@@ -29101,6 +29114,8 @@ class XVerify {
     _defineProperty(this, "emailField", void 0);
 
     _defineProperty(this, "apiURL", void 0);
+
+    _defineProperty(this, "timeout", void 0);
 
     _defineProperty(this, "emailWrapper", document.querySelector(".en__field--emailAddress"));
 
@@ -29112,6 +29127,10 @@ class XVerify {
 
     _defineProperty(this, "options", void 0);
 
+    _defineProperty(this, "requestCount", 0);
+
+    _defineProperty(this, "pendingRequest", null);
+
     _defineProperty(this, "logger", new logger_EngridLogger("XVerify", "blueviolet", "aliceblue", "🔍"));
 
     _defineProperty(this, "submissionFailed", !!(engrid_ENGrid.checkNested(window.EngagingNetworks, "require", "_defined", "enjs", "checkSubmissionFailed") && window.EngagingNetworks.require._defined.enjs.checkSubmissionFailed()));
@@ -29121,7 +29140,9 @@ class XVerify {
     this.xvStatus = this.options.statusField ? document.querySelector(`[name="${this.options.statusField}"]`) : null;
     this.xvDate = this.options.dateField ? document.querySelector(`[name="${this.options.dateField}"]`) : null;
     this.xvDateFormat = this.options.dateFormat ? this.options.dateFormat : "YYYY-MM-DD";
-    this.apiURL = "https://www.xverify.com/services/emails/process/?type=json&autocorrect=0&apikey=nwf&domain=nwf.org&callback=validateXverify";
+    this.timeout = typeof this.options.timeout === "number" && this.options.timeout > 0 ? this.options.timeout : XVERIFY_DEFAULT_TIMEOUT; // The callback and email are added per request in validateEmail()
+
+    this.apiURL = "https://www.xverify.com/services/emails/process/?type=json&autocorrect=0&apikey=nwf&domain=nwf.org";
 
     if (this.options.statusField && !this.xvStatus) {
       this.xvStatus = engrid_ENGrid.createHiddenInput(this.options.statusField);
@@ -29144,7 +29165,7 @@ class XVerify {
   }
 
   init() {
-    if ([64320, 82994, 82995].includes(engrid_ENGrid.getPageID())) {
+    if ([64320, 82994, 82995].indexOf(engrid_ENGrid.getPageID()) !== -1) {
       this.logger.log(`XVerify is Disabled for Page ID: ${engrid_ENGrid.getPageID()}`);
       return;
     }
@@ -29209,49 +29230,134 @@ class XVerify {
     if (!this.emailField) {
       this.logger.log("E-mail Field Not Found. Returning true.");
       return true;
+    } // A newer request replaces any request still waiting; the old answer is ignored.
+    // Keep "force" if the replaced request was a submit.
+
+
+    if (this.pendingRequest) {
+      force = force || this.pendingRequest.force;
+      this.clearPendingRequest();
     }
 
     engrid_ENGrid.disableSubmit("Validating Your Email");
-    engrid_ENGrid.loadJS(this.apiURL + "&email=" + email, () => {
-      engrid_ENGrid.enableSubmit();
+    const id = ++this.requestCount;
+    const callbackName = `xverifyCallback${id}`;
+    const timer = window.setTimeout(() => {
+      this.handleFailure(id, `No answer from Xverify after ${this.timeout}ms`);
+    }, this.timeout);
+    this.pendingRequest = {
+      id,
+      force,
+      timer
+    }; // Each request gets its own JSONP callback, so a late answer can be told apart from the current one.
+    // The callback stays defined until it runs, so a late answer does not throw.
 
-      if (force) {
-        this.form.submitForm();
-      }
-    });
+    window[callbackName] = data => {
+      delete window[callbackName];
+      this.handleResponse(id, data);
+    };
+
+    const script = document.createElement("script");
+    script.src = `${this.apiURL}&callback=${callbackName}&email=${encodeURIComponent(email)}`; // JSONP runs the callback before onload. If the request is still pending here, the callback never ran.
+
+    script.onload = () => {
+      this.handleFailure(id, "Xverify answered without calling back");
+    };
+
+    script.onerror = () => {
+      this.handleFailure(id, "Could not reach Xverify");
+    };
+
+    document.head.appendChild(script);
   }
 
+  isPending(id) {
+    return !!this.pendingRequest && this.pendingRequest.id === id;
+  }
+
+  clearPendingRequest() {
+    if (this.pendingRequest) {
+      window.clearTimeout(this.pendingRequest.timer);
+      this.pendingRequest = null;
+    }
+  }
+
+  handleResponse(id, data) {
+    if (!this.isPending(id)) {
+      this.logger.log("Ignoring late Xverify answer", data);
+      return;
+    }
+
+    const request = this.pendingRequest;
+    this.clearPendingRequest();
+    if (engrid_ENGrid.debug) console.log("Engrid XVerify handleResponse():", data);
+    const status = data && data.email ? data.email.status : undefined;
+
+    if (XVERIFY_KNOWN_STATUSES.indexOf(status) === -1) {
+      this.logger.log(`Unexpected Xverify answer (status: ${status}). Letting the form through as Unverified.`, data);
+      this.setStatus("unverified");
+      this.valid();
+    } else {
+      this.setStatus(status);
+
+      if (XVERIFY_PASS_STATUSES.indexOf(status) !== -1) {
+        if (engrid_ENGrid.debug) console.log("Engrid XVerify:", "VALID");
+        this.valid();
+      } else {
+        if (engrid_ENGrid.debug) console.log("Engrid XVerify:", "INVALID");
+        this.emailField?.focus();
+        this.invalid(data.email.message);
+      }
+    }
+
+    this.finishRequest(request);
+  }
+
+  handleFailure(id, reason) {
+    if (!this.isPending(id)) return;
+    const request = this.pendingRequest;
+    this.clearPendingRequest();
+    this.logger.log(`${reason}. Letting the form through as Unverified.`);
+    this.setStatus("unverified");
+    this.valid();
+    this.finishRequest(request);
+  }
+
+  finishRequest(request) {
+    engrid_ENGrid.enableSubmit();
+
+    if (request.force) {
+      // Runs the submit flow again; validateSubmit() now finds a status.
+      this.form.submitForm();
+    }
+  }
+
+  setStatus(status) {
+    const date = engrid_ENGrid.formatDate(new Date(), this.xvDateFormat);
+
+    if (this.xvStatus) {
+      this.xvStatus.value = XVERIFY_STATUS_LABELS[status] || status;
+    }
+
+    if (this.xvDate) {
+      this.xvDate.value = date;
+    }
+
+    this.emailField.dataset.xverifyStatus = status;
+    this.emailField.dataset.xverifyDate = date;
+  } // Kept for backwards compatibility (window.validateXverify). Answers are only used if a request is pending.
+
+
   static validateXverify(data) {
-    const xvStatusList = {
-      valid: "Valid",
-      invalid: "Invalid",
-      accept_all: "Catch All (Potential to Bounce)",
-      risky: "High Risk",
-      unknown: "Unknown"
-    };
-    if (engrid_ENGrid.debug) console.log("Engrid XVerify validateXverify():", data);
-    const xv = window.hasOwnProperty("XVerifyOptions") ? XVerify.getInstance(window.XVerifyOptions) : XVerify.getInstance({});
+    const xv = XVerify.instance;
+    if (!xv) return false;
 
-    if (xv.xvStatus) {
-      xv.xvStatus.value = xvStatusList.hasOwnProperty(data.email.status) ? xvStatusList[data.email.status] : data.email.status;
-    }
-
-    if (xv.xvDate) {
-      xv.xvDate.value = xv.xvDate.value = engrid_ENGrid.formatDate(new Date(), xv.xvDateFormat);
-    }
-
-    xv.emailField.dataset.xverifyStatus = data.email.status;
-    xv.emailField.dataset.xverifyDate = engrid_ENGrid.formatDate(new Date(), xv.xvDateFormat);
-
-    if (!["accept_all", "unknown", "valid", "risky"].includes(data.email.status)) {
-      xv.emailField?.focus();
-      if (engrid_ENGrid.debug) console.log("Engrid XVerify validateXverify():", "INVALID");
-      xv.invalid(data.email.message);
+    if (!xv.pendingRequest) {
+      xv.logger.log("validateXverify(): no pending request, ignoring", data);
       return false;
     }
 
-    if (engrid_ENGrid.debug) console.log("Engrid XVerify validateXverify():", "VALID");
-    xv.valid();
+    xv.handleResponse(xv.pendingRequest.id, data);
     return true;
   }
 
@@ -29262,7 +29368,7 @@ class XVerify {
       return false;
     }
 
-    if (!!["accept_all", "unknown", "valid", "risky"].includes(this.emailField.dataset.xverifyStatus || "")) {
+    if (XVERIFY_PASS_STATUSES.indexOf(this.emailField.dataset.xverifyStatus || "") !== -1) {
       this.valid();
       return true;
     }
@@ -56874,9 +56980,10 @@ const options = {
     }
 
     customScript(DonationFrequency, App);
+    const xvOptions = window.XVerifyOptions;
 
-    if (window.hasOwnProperty("XVerifyOptions")) {
-      window.XVerify = XVerify.getInstance(window.XVerifyOptions);
+    if (xvOptions) {
+      window.XVerify = XVerify.getInstance(xvOptions);
     }
 
     window.validateXverify = XVerify.validateXverify; // new AnnualLimit();
