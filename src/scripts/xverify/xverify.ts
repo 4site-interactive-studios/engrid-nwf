@@ -30,8 +30,14 @@ const XVERIFY_STATUS_LABELS: Record<string, string> = {
 
 interface PendingRequest {
   id: number;
+  email: string;
   force: boolean;
   timer: number;
+}
+
+// A later trim or lowercase of the field must not count as a different email.
+function normalizeEmail(email: string) {
+  return email.trim().toLowerCase();
 }
 
 export class XVerify {
@@ -49,6 +55,8 @@ export class XVerify {
   private static instance: XVerify;
   private requestCount: number = 0;
   private pendingRequest: PendingRequest | null = null;
+  // Email (normalized) that already had its one submit-time retry after an "unverified" result.
+  private unverifiedRetriedEmail: string | null = null;
   private logger: EngridLogger = new EngridLogger(
     "XVerify",
     "blueviolet",
@@ -154,8 +162,9 @@ export class XVerify {
     const submit = document.querySelector(
       ".en__submit button"
     ) as HTMLButtonElement;
-    // If the submit button is disabled and force is false, return
-    if (submit && submit.disabled && !force) {
+    // If the submit button is disabled by something else and force is false, return.
+    // Our own pending request also disables it; that case goes on and is replaced below.
+    if (submit && submit.disabled && !force && !this.pendingRequest) {
       this.logger.log("Submit Button Disabled");
       return true;
     }
@@ -163,9 +172,15 @@ export class XVerify {
       this.logger.log("E-mail Field Not Found. Returning true.");
       return true;
     }
-    // A newer request replaces any request still waiting; the old answer is ignored.
-    // Keep "force" if the replaced request was a submit.
     if (this.pendingRequest) {
+      // Same email already being checked: keep that request, and remember if a submit asked for it.
+      if (normalizeEmail(this.pendingRequest.email) === normalizeEmail(email)) {
+        this.pendingRequest.force = this.pendingRequest.force || force;
+        this.logger.log("Same email already being validated");
+        return true;
+      }
+      // A different email replaces the request still waiting; the old answer is ignored.
+      // Keep "force" if the replaced request was a submit.
       force = force || this.pendingRequest.force;
       this.clearPendingRequest();
     }
@@ -176,7 +191,7 @@ export class XVerify {
     const timer = window.setTimeout(() => {
       this.handleFailure(id, `No answer from Xverify after ${this.timeout}ms`);
     }, this.timeout);
-    this.pendingRequest = { id, force, timer };
+    this.pendingRequest = { id, email, force, timer };
 
     // Each request gets its own JSONP callback, so a late answer can be told apart from the current one.
     // The callback stays defined until it runs, so a late answer does not throw.
@@ -224,10 +239,10 @@ export class XVerify {
         `Unexpected Xverify answer (status: ${status}). Letting the form through as Unverified.`,
         data
       );
-      this.setStatus("unverified");
+      this.setStatus("unverified", request);
       this.valid();
     } else {
-      this.setStatus(status);
+      this.setStatus(status, request);
       if (XVERIFY_PASS_STATUSES.indexOf(status) !== -1) {
         if (ENGrid.debug) console.log("Engrid XVerify:", "VALID");
         this.valid();
@@ -245,7 +260,7 @@ export class XVerify {
     const request = this.pendingRequest as PendingRequest;
     this.clearPendingRequest();
     this.logger.log(`${reason}. Letting the form through as Unverified.`);
-    this.setStatus("unverified");
+    this.setStatus("unverified", request);
     this.valid();
     this.finishRequest(request);
   }
@@ -258,8 +273,12 @@ export class XVerify {
     }
   }
 
-  private setStatus(status: string) {
+  private setStatus(status: string, request: PendingRequest) {
     const date = ENGrid.formatDate(new Date(), this.xvDateFormat);
+    // A submit already waited on this check, so an "unverified" from it gets no second retry.
+    if (status === "unverified" && request.force) {
+      this.unverifiedRetriedEmail = normalizeEmail(request.email);
+    }
     if (this.xvStatus) {
       this.xvStatus.value = XVERIFY_STATUS_LABELS[status] || status;
     }
@@ -268,6 +287,8 @@ export class XVerify {
     }
     this.emailField.dataset.xverifyStatus = status;
     this.emailField.dataset.xverifyDate = date;
+    // The status belongs to this email only; validateSubmit() checks it still matches the field.
+    this.emailField.dataset.xverifyEmail = request.email;
   }
 
   // Kept for backwards compatibility (window.validateXverify). Answers are only used if a request is pending.
@@ -283,14 +304,23 @@ export class XVerify {
   }
 
   public validateSubmit() {
-    if (
-      this.emailField &&
-      this.emailField.value !== "" &&
-      !this.emailField.dataset.hasOwnProperty("xverifyStatus")
-    ) {
-      this.logger.log("XVerify Status Not Found. Force Validating Email");
-      this.validateEmail(this.emailField.value, true);
-      return false;
+    if (this.emailField && this.emailField.value !== "") {
+      const email = normalizeEmail(this.emailField.value);
+      const status = this.emailField.dataset.xverifyStatus;
+      const checkedEmail = this.emailField.dataset.xverifyEmail;
+      // No status yet, or the status belongs to an email the donor has since replaced.
+      if (!status || checkedEmail === undefined || normalizeEmail(checkedEmail) !== email) {
+        this.logger.log("XVerify Status Not Found for this email. Force Validating Email");
+        this.validateEmail(this.emailField.value, true);
+        return false;
+      }
+      // Xverify failed during an earlier check: try once more before letting the form through.
+      if (status === "unverified" && this.unverifiedRetriedEmail !== email) {
+        this.unverifiedRetriedEmail = email;
+        this.logger.log("Email is Unverified. Retrying Xverify once before submitting");
+        this.validateEmail(this.emailField.value, true);
+        return false;
+      }
     }
     if (
       XVERIFY_PASS_STATUSES.indexOf(this.emailField.dataset.xverifyStatus || "") !== -1
