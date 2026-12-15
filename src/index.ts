@@ -59,8 +59,7 @@ const options: Options = {
   },
   OptInLadder: {
     iframeUrl:
-      // TEST ONLY: points to the test copy for branch-assets validation. Revert to 88894 before merging.
-      "https://support.nwf.org/page/105978/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
+      "https://support.nwf.org/page/88894/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
     excludePageIDs: [
       "87303",
       "44240",
@@ -88,8 +87,9 @@ const options: Options = {
       );
     }
     customScript(DonationFrequency, App);
-    if (window.hasOwnProperty("XVerifyOptions")) {
-      (<any>window).XVerify = XVerify.getInstance((<any>window).XVerifyOptions);
+    const xvOptions = (<any>window).XVerifyOptions;
+    if (xvOptions) {
+      (<any>window).XVerify = XVerify.getInstance(xvOptions);
     }
     (<any>window).validateXverify = XVerify.validateXverify;
     // new AnnualLimit();
