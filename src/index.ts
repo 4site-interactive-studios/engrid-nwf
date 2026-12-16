@@ -1,5 +1,6 @@
 import { OptInLadderTransition } from "./scripts/optin-ladder-transition";
 import { OptInLadderPermissionGroups } from "./scripts/optin-ladder-pg";
+import { ShowHiddenFields } from "./scripts/show-hidden-fields";
 import {
   Options,
   App,
@@ -95,6 +96,7 @@ const options: Options = {
     }
     (<any>window).validateXverify = XVerify.validateXverify;
     // new AnnualLimit();
+    new ShowHiddenFields();
     // TEMPORARY (theme-only): must run BEFORE OptInLadder, see src/scripts/optin-ladder-transition/MIGRATION.md
     new OptInLadderTransition();
     // Must run BEFORE OptInLadder, which removes the other steps' formblocks

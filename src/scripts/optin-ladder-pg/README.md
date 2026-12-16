@@ -7,6 +7,8 @@ Sets a hidden permission group field to "Y" when a supporter opts in to a line o
 1. Add each PG field to the ladder page as a hidden field with no default value. Put them together in one formblock with the `hide` class, and leave `optin-ladder` off that formblock so the ladder doesn't remove it.
 2. On each opt-in formblock (the one that has the `optin-ladder` class and the checkbox), add `optin-ladder-pg-` plus the field name without `supporter.`. For example, `optin-ladder-pg-NOT_TAGGED_9` sets `supporter.NOT_TAGGED_9`.
 
+To see each field's code, add the `show-hidden-fields` class to the formblock with the PG fields and open the page preview (`?mode=DEMO`). The fields show as read-only text fields labelled "Hidden field: supporter.NOT_TAGGED_9". This only happens in preview mode, so the class can stay on the live page.
+
 Several opt-ins can set the same PG field, and one opt-in can set more than one by adding one class per field.
 
 ## What happens on submit
