@@ -1,4 +1,4 @@
-!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"23f7ca073d34ef2ccfa843772a657cb45f8803c6"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="c2f41a1c-4c9b-4954-98c4-250eea293fa0",e._sentryDebugIdIdentifier="sentry-dbid-c2f41a1c-4c9b-4954-98c4-250eea293fa0");}catch(e){}}();
+!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"d62e48398a449b3e82810e2d49e7eea42631b23b"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="8ec21155-f335-4b6b-81c6-9e22b8e84631",e._sentryDebugIdIdentifier="sentry-dbid-8ec21155-f335-4b6b-81c6-9e22b8e84631");}catch(e){}}();
 /*!
  * 
  *                ((((
@@ -18,8 +18,8 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Tuesday, December 15, 2026 @ 09:33:10 ET
- *  By: pedroluan
+ *  Date: Wednesday, December 16, 2026 @ 08:29:13 ET
+ *  By: rcw-015crmhz8z6ni5u6gysopzfv
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
  *
@@ -28459,6 +28459,50 @@ class OptInLadderPermissionGroups {
 
 }
 ;// CONCATENATED MODULE: ./src/scripts/optin-ladder-pg/index.ts
+
+;// CONCATENATED MODULE: ./src/scripts/show-hidden-fields/show-hidden-fields.ts
+
+
+/**
+ * Shows the hidden fields of any formblock with the `show-hidden-fields` class,
+ * as read-only text fields labelled with the field name
+ * (e.g. "Hidden field: supporter.NOT_TAGGED_9"), so editors can see each
+ * field's code in the page preview.
+ *
+ * Only runs in preview/test mode (`?mode=DEMO`), so a class left on a live page
+ * never shows the fields to supporters. With `?debug=true`, ENgrid's
+ * DebugHiddenFields already shows every hidden field on the page.
+ */
+
+const SHOW_HIDDEN_FIELDS_CLASS = "show-hidden-fields";
+class ShowHiddenFields {
+  constructor() {
+    _defineProperty(this, "logger", new logger_EngridLogger("ShowHiddenFields", "black", "yellow", "👀"));
+
+    if (!engrid_ENGrid.demo) return;
+    const fields = Array.from(document.querySelectorAll(`.en__component--formblock.${SHOW_HIDDEN_FIELDS_CLASS} input[type="hidden"][name]`));
+    if (fields.length === 0) return;
+    fields.forEach(input => {
+      const label = document.createElement("label");
+      label.className = "en__field__label";
+      label.textContent = `Hidden field: ${input.name}`;
+      const element = document.createElement("div");
+      element.className = "en__field__element en__field__element--text";
+      const wrapper = document.createElement("div");
+      wrapper.className = "en__field en__field--text";
+      wrapper.appendChild(label);
+      wrapper.appendChild(element);
+      input.parentNode?.insertBefore(wrapper, input);
+      input.type = "text";
+      input.readOnly = true;
+      input.classList.add("en__field__input", "en__field__input--text");
+      element.appendChild(input);
+    });
+    this.logger.log(`Showing hidden fields: ${fields.map(f => f.name).join(", ")}`);
+  }
+
+}
+;// CONCATENATED MODULE: ./src/scripts/show-hidden-fields/index.ts
 
 ;// CONCATENATED MODULE: ./src/scripts/main.js
 const main_tippy = (__webpack_require__(3861)/* ["default"] */ .ZP);
@@ -57051,6 +57095,7 @@ function getReplay() {
 ;// CONCATENATED MODULE: ./src/index.ts
 
 
+
  // Uses ENGrid via NPM
 // import {
 //   Options,
@@ -57105,7 +57150,8 @@ const options = {
     phone_status_field: "supporter.NOT_TAGGED_140"
   },
   OptInLadder: {
-    iframeUrl: "https://support.nwf.org/page/106330/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
+    iframeUrl: //TODO: reset to 88894 before merge
+    "https://support.nwf.org/page/106330/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
     excludePageIDs: ["87303", "44240", "44219", "22541", "22540", "22538", "22539", "22463", "22462", "22461", "22460", "22325"]
   },
   onLoad: () => {
@@ -57126,7 +57172,8 @@ const options = {
     }
 
     window.validateXverify = XVerify.validateXverify; // new AnnualLimit();
-    // TEMPORARY (theme-only): must run BEFORE OptInLadder, see src/scripts/optin-ladder-transition/MIGRATION.md
+
+    new ShowHiddenFields(); // TEMPORARY (theme-only): must run BEFORE OptInLadder, see src/scripts/optin-ladder-transition/MIGRATION.md
 
     new OptInLadderTransition(); // Must run BEFORE OptInLadder, which removes the other steps' formblocks
 
