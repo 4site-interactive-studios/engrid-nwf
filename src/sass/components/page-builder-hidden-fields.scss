@@ -1,0 +1,39 @@
+// Page builder only: shows the code of each hidden field (e.g. NOT_TAGGED_9)
+// inside the field, like a placeholder, so editors know which code to use in
+// classes such as optin-ladder-pg-NOT_TAGGED_9.
+//
+// The page builder renders a hidden field as a disabled, empty text input named
+// "NOT_TAGGED_<n>" (no "supporter." prefix). ENgrid's JS doesn't run in the page
+// builder, and CSS can only read an attribute from the element that has it, so
+// there is one rule per field number. Raise the max if NWF adds fields above it.
+
+$page-builder-hidden-field-max: 300;
+
+#en__pagebuilder .en__field__element--hidden {
+  position: relative;
+
+  &::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    padding-left: 1.2ch;
+    color: #757575;
+    font-family: monospace;
+    font-size: 0.875em;
+    pointer-events: none;
+  }
+
+  // A field with a default value shows that value, so don't draw over it
+  &:has(> [value]:not([value=""]))::after {
+    display: none;
+  }
+
+  @for $i from 1 through $page-builder-hidden-field-max {
+    &:has(> [name="NOT_TAGGED_#{$i}"])::after {
+      content: "NOT_TAGGED_#{$i}";
+    }
+  }
+}
