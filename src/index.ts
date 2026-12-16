@@ -1,4 +1,5 @@
 import { OptInLadderTransition } from "./scripts/optin-ladder-transition";
+import { OptInLadderPermissionGroups } from "./scripts/optin-ladder-pg";
 import {
   Options,
   App,
@@ -59,7 +60,8 @@ const options: Options = {
   },
   OptInLadder: {
     iframeUrl:
-      "https://support.nwf.org/page/88894/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
+      //TODO: reset to 88894 before merge
+      "https://support.nwf.org/page/106330/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
     excludePageIDs: [
       "87303",
       "44240",
@@ -95,6 +97,8 @@ const options: Options = {
     // new AnnualLimit();
     // TEMPORARY (theme-only): must run BEFORE OptInLadder, see src/scripts/optin-ladder-transition/MIGRATION.md
     new OptInLadderTransition();
+    // Must run BEFORE OptInLadder, which removes the other steps' formblocks
+    new OptInLadderPermissionGroups();
     new OptInLadder();
     new Shop();
     new CwhApp();
