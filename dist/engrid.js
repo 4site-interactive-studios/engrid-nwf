@@ -1,4 +1,4 @@
-!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"83bb22f1d383a0b8be71af22789c63063db4bdb0"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="a5bb2184-5d77-4a2f-94b7-7c30931dee63",e._sentryDebugIdIdentifier="sentry-dbid-a5bb2184-5d77-4a2f-94b7-7c30931dee63");}catch(e){}}();
+!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"d62e48398a449b3e82810e2d49e7eea42631b23b"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="8ec21155-f335-4b6b-81c6-9e22b8e84631",e._sentryDebugIdIdentifier="sentry-dbid-8ec21155-f335-4b6b-81c6-9e22b8e84631");}catch(e){}}();
 /*!
  * 
  *                ((((
@@ -18,8 +18,8 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Friday, December 11, 2026 @ 14:21:30 ET
- *  By: pedroluan
+ *  Date: Wednesday, December 16, 2026 @ 08:29:13 ET
+ *  By: rcw-015crmhz8z6ni5u6gysopzfv
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
  *
@@ -28358,6 +28358,151 @@ class OptInLadderTransition {
 }
 ;// CONCATENATED MODULE: ./src/scripts/optin-ladder-transition/index.ts
 
+
+;// CONCATENATED MODULE: ./src/scripts/optin-ladder-pg/optin-ladder-pg.ts
+
+
+/**
+ * Opt-In Ladder permission group (PG) fields.
+ *
+ * Sets a hidden PG field to "Y" when the supporter opts in to a line of business
+ * on the Opt-In Ladder page. The mapping is set in Engaging Networks: each opt-in
+ * formblock gets one `optin-ladder-pg-<FIELD>` class per PG field it sets, where
+ * <FIELD> is the field name without "supporter." (e.g. `optin-ladder-pg-NOT_TAGGED_9`
+ * sets `supporter.NOT_TAGGED_9`). The PG fields are hidden fields on the same page,
+ * with no default value.
+ *
+ * On submit:
+ * - PG fields mapped to a checked opt-in are set to "Y"
+ * - every other PG field is disabled, so EN gets no value for it and the
+ *   supporter record keeps what it had
+ *
+ * Must be constructed BEFORE `new OptInLadder()`: OptInLadder removes the
+ * formblocks of the other steps, so the full list of PG fields is read first.
+ */
+
+const PG_CLASS_PREFIX = "optin-ladder-pg-";
+const PG_CLASS_REGEX = /^optin-ladder-pg-([A-Za-z0-9_]+)$/;
+const OPT_IN_CHECKBOX_SELECTOR = 'input[type="checkbox"][name^="supporter.questions."]';
+class OptInLadderPermissionGroups {
+  /** Every PG field mapped on the page, read before OptInLadder trims the steps. */
+  constructor() {
+    _defineProperty(this, "logger", new logger_EngridLogger("OptInLadderPG", "white", "darkgreen", "🏷"));
+
+    _defineProperty(this, "_form", en_form_EnForm.getInstance());
+
+    _defineProperty(this, "pgFieldNames", []);
+
+    if (engrid_ENGrid.getPageNumber() !== 1) return;
+    const blocks = this.getMappedFormBlocks();
+    if (blocks.length === 0) return;
+    const names = new Set();
+    blocks.forEach(block => {
+      if (!block.querySelector(OPT_IN_CHECKBOX_SELECTOR)) {
+        this.logger.error("Formblock has a PG class but no opt-in checkbox", block);
+      }
+
+      this.getPgFieldNames(block).forEach(name => names.add(name));
+    });
+    names.forEach(name => {
+      if (engrid_ENGrid.getField(name)) {
+        this.pgFieldNames.push(name);
+      } else {
+        this.logger.error(`PG field ${name} is mapped but not on the page`);
+      }
+    });
+    if (this.pgFieldNames.length === 0) return;
+    this.logger.log(`PG fields on this page: ${this.pgFieldNames.join(", ")}`);
+
+    this._form.onSubmit.subscribe(() => this.onSubmit());
+  }
+
+  onSubmit() {
+    // On the ladder only the current step is left; on the full page (not
+    // embedded) every step is there, so check all of them.
+    const optedIn = new Set();
+    this.getMappedFormBlocks().forEach(block => {
+      if (block.querySelector(`${OPT_IN_CHECKBOX_SELECTOR}:checked`)) {
+        this.getPgFieldNames(block).forEach(name => optedIn.add(name));
+      }
+    });
+    const setToY = [];
+    this.pgFieldNames.forEach(name => {
+      const field = engrid_ENGrid.getField(name);
+      if (!field) return;
+
+      if (optedIn.has(name)) {
+        field.disabled = false;
+        field.value = "Y";
+        setToY.push(name);
+      } else {
+        // Runs again on every submit, so a cancelled submit doesn't leave a
+        // field disabled for the next one.
+        field.disabled = true;
+      }
+    });
+    this.logger.log(setToY.length ? `Set to Y: ${setToY.join(", ")}` : "No PG field set on this submit");
+  }
+
+  getMappedFormBlocks() {
+    return Array.from(document.querySelectorAll(`.en__component--formblock[class*="${PG_CLASS_PREFIX}"]`));
+  }
+
+  getPgFieldNames(block) {
+    const names = [];
+    block.classList.forEach(className => {
+      const match = className.match(PG_CLASS_REGEX);
+      if (match) names.push(`supporter.${match[1]}`);
+    });
+    return names;
+  }
+
+}
+;// CONCATENATED MODULE: ./src/scripts/optin-ladder-pg/index.ts
+
+;// CONCATENATED MODULE: ./src/scripts/show-hidden-fields/show-hidden-fields.ts
+
+
+/**
+ * Shows the hidden fields of any formblock with the `show-hidden-fields` class,
+ * as read-only text fields labelled with the field name
+ * (e.g. "Hidden field: supporter.NOT_TAGGED_9"), so editors can see each
+ * field's code in the page preview.
+ *
+ * Only runs in preview/test mode (`?mode=DEMO`), so a class left on a live page
+ * never shows the fields to supporters. With `?debug=true`, ENgrid's
+ * DebugHiddenFields already shows every hidden field on the page.
+ */
+
+const SHOW_HIDDEN_FIELDS_CLASS = "show-hidden-fields";
+class ShowHiddenFields {
+  constructor() {
+    _defineProperty(this, "logger", new logger_EngridLogger("ShowHiddenFields", "black", "yellow", "👀"));
+
+    if (!engrid_ENGrid.demo) return;
+    const fields = Array.from(document.querySelectorAll(`.en__component--formblock.${SHOW_HIDDEN_FIELDS_CLASS} input[type="hidden"][name]`));
+    if (fields.length === 0) return;
+    fields.forEach(input => {
+      const label = document.createElement("label");
+      label.className = "en__field__label";
+      label.textContent = `Hidden field: ${input.name}`;
+      const element = document.createElement("div");
+      element.className = "en__field__element en__field__element--text";
+      const wrapper = document.createElement("div");
+      wrapper.className = "en__field en__field--text";
+      wrapper.appendChild(label);
+      wrapper.appendChild(element);
+      input.parentNode?.insertBefore(wrapper, input);
+      input.type = "text";
+      input.readOnly = true;
+      input.classList.add("en__field__input", "en__field__input--text");
+      element.appendChild(input);
+    });
+    this.logger.log(`Showing hidden fields: ${fields.map(f => f.name).join(", ")}`);
+  }
+
+}
+;// CONCATENATED MODULE: ./src/scripts/show-hidden-fields/index.ts
 
 ;// CONCATENATED MODULE: ./src/scripts/main.js
 const main_tippy = (__webpack_require__(3861)/* ["default"] */ .ZP);
@@ -56949,6 +57094,8 @@ function getReplay() {
 
 ;// CONCATENATED MODULE: ./src/index.ts
 
+
+
  // Uses ENGrid via NPM
 // import {
 //   Options,
@@ -57003,8 +57150,8 @@ const options = {
     phone_status_field: "supporter.NOT_TAGGED_140"
   },
   OptInLadder: {
-    iframeUrl: // TEST ONLY: points to the test copy for branch-assets validation. Revert to 88894 before merging.
-    "https://support.nwf.org/page/105978/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
+    iframeUrl: //TODO: reset to 88894 before merge
+    "https://support.nwf.org/page/106330/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
     excludePageIDs: ["87303", "44240", "44219", "22541", "22540", "22538", "22539", "22463", "22462", "22461", "22460", "22325"]
   },
   onLoad: () => {
@@ -57025,9 +57172,12 @@ const options = {
     }
 
     window.validateXverify = XVerify.validateXverify; // new AnnualLimit();
-    // TEMPORARY (theme-only): must run BEFORE OptInLadder, see src/scripts/optin-ladder-transition/MIGRATION.md
 
-    new OptInLadderTransition();
+    new ShowHiddenFields(); // TEMPORARY (theme-only): must run BEFORE OptInLadder, see src/scripts/optin-ladder-transition/MIGRATION.md
+
+    new OptInLadderTransition(); // Must run BEFORE OptInLadder, which removes the other steps' formblocks
+
+    new OptInLadderPermissionGroups();
     new OptInLadder();
     new Shop();
     new CwhApp();
