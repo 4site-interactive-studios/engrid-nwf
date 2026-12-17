@@ -1,4 +1,4 @@
-!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"d62e48398a449b3e82810e2d49e7eea42631b23b"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="8ec21155-f335-4b6b-81c6-9e22b8e84631",e._sentryDebugIdIdentifier="sentry-dbid-8ec21155-f335-4b6b-81c6-9e22b8e84631");}catch(e){}}();
+!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"f78825649abaaf77fe1ebf21c220a968fcda22a7"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="8ec21155-f335-4b6b-81c6-9e22b8e84631",e._sentryDebugIdIdentifier="sentry-dbid-8ec21155-f335-4b6b-81c6-9e22b8e84631");}catch(e){}}();
 /*!
  * 
  *                ((((
@@ -18,8 +18,8 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Wednesday, December 16, 2026 @ 08:29:13 ET
- *  By: rcw-015crmhz8z6ni5u6gysopzfv
+ *  Date: Thursday, December 17, 2026 @ 17:54:43 ET
+ *  By: pedroluan
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
  *
