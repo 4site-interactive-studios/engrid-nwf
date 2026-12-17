@@ -1,4 +1,4 @@
-!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"f78825649abaaf77fe1ebf21c220a968fcda22a7"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="8ec21155-f335-4b6b-81c6-9e22b8e84631",e._sentryDebugIdIdentifier="sentry-dbid-8ec21155-f335-4b6b-81c6-9e22b8e84631");}catch(e){}}();
+!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"92caa5e52f55ddc440dbb4d563807b5935fad2de"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="7a66fcb5-0b3c-47c8-a576-f36e66812ff7",e._sentryDebugIdIdentifier="sentry-dbid-7a66fcb5-0b3c-47c8-a576-f36e66812ff7");}catch(e){}}();
 /*!
  * 
  *                ((((
@@ -18,7 +18,7 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Thursday, December 17, 2026 @ 17:54:43 ET
+ *  Date: Thursday, December 17, 2026 @ 18:09:12 ET
  *  By: pedroluan
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
@@ -57150,8 +57150,7 @@ const options = {
     phone_status_field: "supporter.NOT_TAGGED_140"
   },
   OptInLadder: {
-    iframeUrl: //TODO: reset to 88894 before merge
-    "https://support.nwf.org/page/106330/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
+    iframeUrl: "https://support.nwf.org/page/88894/data/1?chain&engrid_hide[body-headerOutside]=class&engrid_hide[body-banner]=class&engrid_hide[content-footer]=class&engrid_hide[page-backgroundImage]=class",
     excludePageIDs: ["87303", "44240", "44219", "22541", "22540", "22538", "22539", "22463", "22462", "22461", "22460", "22325"]
   },
   onLoad: () => {
