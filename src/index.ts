@@ -1,6 +1,6 @@
-import { OptInLadderTransition } from "./scripts/optin-ladder-transition";
 import { OptInLadderPermissionGroups } from "./scripts/optin-ladder-pg";
 import { ShowHiddenFields } from "./scripts/show-hidden-fields";
+import { OptInLadderScrollFix } from './scripts/optin-ladder-scroll-fix';
 import {
   Options,
   App,
@@ -96,11 +96,10 @@ const options: Options = {
     (<any>window).validateXverify = XVerify.validateXverify;
     // new AnnualLimit();
     new ShowHiddenFields();
-    // TEMPORARY (theme-only): must run BEFORE OptInLadder, see src/scripts/optin-ladder-transition/MIGRATION.md
-    new OptInLadderTransition();
     // Must run BEFORE OptInLadder, which removes the other steps' formblocks
     new OptInLadderPermissionGroups();
     new OptInLadder();
+    new OptInLadderScrollFix(); // TEMPORARY: remove after the ENgrid update in January
     new Shop();
     new CwhApp();
   },
@@ -194,8 +193,6 @@ if (document.body.dataset.engridTheme === "nwf2") {
   };
 }
 
-// TEMPORARY (theme-only): must run before new App(), see src/scripts/optin-ladder-transition/MIGRATION.md
-OptInLadderTransition.installEngridMessageGuard();
 new App(options);
 
 (<any>window).FormSwitch = FormSwitch;
