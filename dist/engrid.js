@@ -1,4 +1,4 @@
-!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"92caa5e52f55ddc440dbb4d563807b5935fad2de"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="7a66fcb5-0b3c-47c8-a576-f36e66812ff7",e._sentryDebugIdIdentifier="sentry-dbid-7a66fcb5-0b3c-47c8-a576-f36e66812ff7");}catch(e){}}();
+!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e.SENTRY_RELEASE={id:"81bbe28c991fc4e2865cf0f958af6d6711f46893"};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="114a2856-6598-4317-a306-08311aee1038",e._sentryDebugIdIdentifier="sentry-dbid-114a2856-6598-4317-a306-08311aee1038");}catch(e){}}();
 /*!
  * 
  *                ((((
@@ -18,7 +18,7 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Thursday, December 17, 2026 @ 18:09:12 ET
+ *  Date: Friday, December 18, 2026 @ 13:10:14 ET
  *  By: pedroluan
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
@@ -27688,10 +27688,9 @@ class OptInLadderChild {
       const submitPromise = this._form.submitPromise;
 
       if (submitPromise instanceof Promise) {
-        // Some handlers (e.g. TidyContact's phone/address check) resolve with
-        // `undefined`, not `true`, and EN submits the form anyway. So any
-        // resolution means the submit is going ahead; only a rejection stops it.
-        submitPromise.then(() => this.sendToParent(OptInLadderMessage.LOADING), error => logger.log("Submit promise rejected, not sending loading", error));
+        submitPromise.then(ok => {
+          if (ok) this.sendToParent(OptInLadderMessage.LOADING);
+        });
         return;
       }
 

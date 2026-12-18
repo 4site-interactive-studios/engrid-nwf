@@ -67,14 +67,9 @@ export class OptInLadderChild {
       }
       const submitPromise = this._form.submitPromise;
       if (submitPromise instanceof Promise) {
-        // Some handlers (e.g. TidyContact's phone/address check) resolve with
-        // `undefined`, not `true`, and EN submits the form anyway. So any
-        // resolution means the submit is going ahead; only a rejection stops it.
-        submitPromise.then(
-          () => this.sendToParent(OptInLadderMessage.LOADING),
-          (error) =>
-            logger.log("Submit promise rejected, not sending loading", error)
-        );
+        submitPromise.then((ok) => {
+          if (ok) this.sendToParent(OptInLadderMessage.LOADING);
+        });
         return;
       }
       this.sendToParent(OptInLadderMessage.LOADING);
